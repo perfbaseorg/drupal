@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<ruleset name="Perfbase Drupal">
+    <description>Drupal coding standards for the Perfbase Drupal module.</description>
+
+    <file>src</file>
+    <file>tests</file>
+
+    <arg name="basepath" value="."/>
+    <arg name="extensions" value="php"/>
+    <arg name="parallel" value="4"/>
+
+    <exclude-pattern>vendor/*</exclude-pattern>
+    <exclude-pattern>tests/Bootstrap/*</exclude-pattern>
+    <exclude-pattern>tests/Stubs/*</exclude-pattern>
+    <exclude-pattern>tests/fixtures/*</exclude-pattern>
+
+    <rule ref="Drupal">
+        <exclude name="Drupal.Commenting"/>
+        <exclude name="Drupal.Semantics.FunctionT.NotLiteralString"/>
+        <exclude name="Squiz.Commenting"/>
+    </rule>
+    <rule ref="DrupalPractice"/>
+</ruleset>

@@ -1,0 +1,5 @@
+perfbase.settings:
+  title: Perfbase
+  description: Configure Perfbase profiling.
+  route_name: perfbase.settings
+  parent: system.admin_config_development

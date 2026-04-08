@@ -1,0 +1,7 @@
+perfbase.settings:
+  path: '/admin/config/development/perfbase'
+  defaults:
+    _form: '\Perfbase\Drupal\Form\PerfbaseSettingsForm'
+    _title: 'Perfbase'
+  requirements:
+    _permission: 'administer site configuration'

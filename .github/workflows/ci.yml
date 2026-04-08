@@ -1,0 +1,50 @@
+name: PHP CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  php-tests:
+    name: Drupal CI on PHP ${{ matrix.php }} / Drupal ${{ matrix.drupal }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: '8.1'
+            drupal: '^10.3'
+          - php: '8.3'
+            drupal: '^11.0'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: xdebug
+          tools: composer:v2
+
+      - name: Install Perfbase extension
+        run: bash -c "$(curl -fsSL https://cdn.perfbase.com/install.sh)"
+
+      - name: Resolve Drupal version
+        run: composer require drupal/core:${{ matrix.drupal }} --no-update
+
+      - name: Install dependencies
+        run: composer update -W --prefer-dist --no-progress --no-interaction
+
+      - name: Run PHPStan
+        run: composer run phpstan
+
+      - name: Run PHPCS
+        run: composer run phpcs
+
+      - name: Run PHPUnit tests
+        run: composer run test

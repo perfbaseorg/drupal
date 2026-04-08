@@ -1,0 +1,275 @@
+<?php
+
+namespace Perfbase\Drupal\Form;
+
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\TypedConfigManagerInterface;
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Form\ConfigFormBase;
+use Perfbase\Drupal\Config\ConfigResolver;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+
+/**
+ * Admin settings form for configuring the Perfbase module.
+ *
+ * @phpstan-import-type PerfbaseConfig from \Perfbase\Drupal\Config\ConfigResolver
+ */
+class PerfbaseSettingsForm extends ConfigFormBase {
+  private ConfigResolver $configResolver;
+
+  public function __construct(
+    ConfigResolver $configResolver,
+    ConfigFactoryInterface $configFactory,
+    TypedConfigManagerInterface $typedConfigManager,
+  ) {
+    parent::__construct($configFactory, $typedConfigManager);
+    $this->configResolver = $configResolver;
+  }
+
+  /**
+   *
+   */
+  public static function create(ContainerInterface $container): self {
+    $configResolver = $container->get('perfbase.config_resolver');
+    $configFactory = $container->get('config.factory');
+    $typedConfigManager = $container->get('config.typed');
+
+    if (!$configResolver instanceof ConfigResolver) {
+      throw new \RuntimeException('Perfbase config resolver service is not available.');
+    }
+
+    if (!$configFactory instanceof ConfigFactoryInterface) {
+      throw new \RuntimeException('Drupal config factory service is not available.');
+    }
+
+    if (!$typedConfigManager instanceof TypedConfigManagerInterface) {
+      throw new \RuntimeException('Drupal typed config manager service is not available.');
+    }
+
+    return new self(
+          $configResolver,
+          $configFactory,
+          $typedConfigManager
+      );
+  }
+
+  /**
+   *
+   */
+  public function getFormId(): string {
+    return 'perfbase_settings_form';
+  }
+
+  /**
+   * @return array<int, string>
+   */
+  protected function getEditableConfigNames(): array {
+    return ['perfbase.settings'];
+  }
+
+  /**
+   * @param array<string, mixed> $form
+   * @return array<string, mixed>
+   */
+  public function buildForm(array $form, FormStateInterface $form_state): array {
+    $config = $this->configResolver->getConfig();
+
+    $form['enabled'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Enable Perfbase'),
+      '#default_value' => !empty($config['enabled']),
+    ];
+    $form['debug'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Debug mode'),
+      '#default_value' => !empty($config['debug']),
+    ];
+    $form['log_errors'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Log profiling errors'),
+      '#default_value' => !empty($config['log_errors']),
+    ];
+    $form['api_key'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('API key'),
+      '#default_value' => $config['api_key'],
+    ];
+    $form['api_url'] = [
+      '#type' => 'url',
+      '#title' => $this->t('API URL'),
+      '#default_value' => $config['api_url'],
+    ];
+    $form['timeout'] = [
+      '#type' => 'number',
+      '#title' => $this->t('Timeout'),
+      '#default_value' => $config['timeout'],
+      '#min' => 1,
+    ];
+    $form['proxy'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Proxy'),
+      '#default_value' => $config['proxy'],
+    ];
+    $form['flags'] = [
+      '#type' => 'number',
+      '#title' => $this->t('Feature flags bitmask'),
+      '#default_value' => $config['flags'],
+      '#min' => 0,
+    ];
+    $form['sample_rate'] = [
+      '#type' => 'number',
+      '#title' => $this->t('Sample rate'),
+      '#default_value' => $config['sample_rate'],
+      '#step' => 0.01,
+      '#min' => 0,
+      '#max' => 1,
+    ];
+    $form['environment'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Environment'),
+      '#default_value' => $config['environment'],
+    ];
+    $form['app_version'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Application version'),
+      '#default_value' => $config['app_version'],
+    ];
+    $form['profile_http'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Profile HTTP requests'),
+      '#default_value' => !empty($config['profile_http']),
+    ];
+    $form['profile_console'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Profile console commands'),
+      '#default_value' => !empty($config['profile_console']),
+    ];
+    $form['profile_cron'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Profile cron'),
+      '#default_value' => !empty($config['profile_cron']),
+    ];
+    $form['profile_queue'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Profile queue workers'),
+      '#default_value' => !empty($config['profile_queue']),
+    ];
+
+    foreach (['http', 'console', 'cron', 'queue'] as $context) {
+      $form['include_' . $context] = [
+        '#type' => 'textarea',
+        '#title' => $this->t('Include filters for @context', ['@context' => $context]),
+        '#default_value' => implode("\n", $config['include'][$context]),
+      ];
+      $form['exclude_' . $context] = [
+        '#type' => 'textarea',
+        '#title' => $this->t('Exclude filters for @context', ['@context' => $context]),
+        '#default_value' => implode("\n", $config['exclude'][$context]),
+      ];
+    }
+
+    return parent::buildForm($form, $form_state);
+  }
+
+  /**
+   * @param array<mixed> $form
+   */
+  public function submitForm(array &$form, FormStateInterface $form_state): void {
+    $config = $this->config('perfbase.settings');
+
+    $config
+      ->set('enabled', (bool) $form_state->getValue('enabled'))
+      ->set('debug', (bool) $form_state->getValue('debug'))
+      ->set('log_errors', (bool) $form_state->getValue('log_errors'))
+      ->set('api_key', $this->stringValue($form_state->getValue('api_key')))
+      ->set('api_url', $this->stringValue($form_state->getValue('api_url')))
+      ->set('timeout', $this->intValue($form_state->getValue('timeout')))
+      ->set('proxy', $this->stringValue($form_state->getValue('proxy')))
+      ->set('flags', $this->intValue($form_state->getValue('flags')))
+      ->set('sample_rate', $this->floatValue($form_state->getValue('sample_rate')))
+      ->set('environment', $this->stringValue($form_state->getValue('environment')))
+      ->set('app_version', $this->stringValue($form_state->getValue('app_version')))
+      ->set('profile_http', (bool) $form_state->getValue('profile_http'))
+      ->set('profile_console', (bool) $form_state->getValue('profile_console'))
+      ->set('profile_cron', (bool) $form_state->getValue('profile_cron'))
+      ->set('profile_queue', (bool) $form_state->getValue('profile_queue'))
+      ->set('include', [
+        'http' => $this->parseFilterLines($this->stringValue($form_state->getValue('include_http'))),
+        'console' => $this->parseFilterLines($this->stringValue($form_state->getValue('include_console'))),
+        'cron' => $this->parseFilterLines($this->stringValue($form_state->getValue('include_cron'))),
+        'queue' => $this->parseFilterLines($this->stringValue($form_state->getValue('include_queue'))),
+      ])
+      ->set('exclude', [
+        'http' => $this->parseFilterLines($this->stringValue($form_state->getValue('exclude_http'))),
+        'console' => $this->parseFilterLines($this->stringValue($form_state->getValue('exclude_console'))),
+        'cron' => $this->parseFilterLines($this->stringValue($form_state->getValue('exclude_cron'))),
+        'queue' => $this->parseFilterLines($this->stringValue($form_state->getValue('exclude_queue'))),
+      ])
+      ->save();
+
+    parent::submitForm($form, $form_state);
+  }
+
+  /**
+   * @return array<int, string>
+   */
+  private function parseFilterLines(string $value): array {
+    $lines = preg_split('/\r?\n/', $value) ?: [];
+    $lines = array_map('trim', $lines);
+    $lines = array_filter($lines, static function (string $line): bool {
+        return $line !== '';
+    });
+
+    return array_values($lines);
+  }
+
+  /**
+   * @param mixed $value
+   */
+  private function stringValue($value): string {
+    if (is_string($value)) {
+      return $value;
+    }
+
+    if (is_int($value) || is_float($value)) {
+      return (string) $value;
+    }
+
+    return '';
+  }
+
+  /**
+   * @param mixed $value
+   */
+  private function intValue($value): int {
+    if (is_int($value)) {
+      return $value;
+    }
+
+    if (is_numeric($value)) {
+      return (int) $value;
+    }
+
+    return 0;
+  }
+
+  /**
+   * @param mixed $value
+   */
+  private function floatValue($value): float {
+    if (is_float($value)) {
+      return $value;
+    }
+
+    if (is_int($value)) {
+      return (float) $value;
+    }
+
+    if (is_numeric($value)) {
+      return (float) $value;
+    }
+
+    return 0.0;
+  }
+
+}

@@ -1,0 +1,14 @@
+/vendor/
+/composer.lock
+/.phpunit.result.cache
+/.php-cs-fixer.cache
+/.phpstan.cache
+/coverage/
+/build/
+/tests/fixtures/drupal/web/
+/.DS_Store
+/.idea/
+/.vscode/
+*.log
+*.swp
+*.swo

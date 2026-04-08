@@ -1,0 +1,69 @@
+{
+  "name": "perfbase/drupal",
+  "description": "Drupal 10/11 module integration for the Perfbase APM platform",
+  "keywords": [
+    "perfbase",
+    "drupal",
+    "profiling",
+    "apm",
+    "monitoring"
+  ],
+  "homepage": "https://github.com/perfbaseorg/drupal",
+  "support": {
+    "issues": "https://github.com/perfbaseorg/drupal/issues",
+    "source": "https://github.com/perfbaseorg/drupal"
+  },
+  "type": "drupal-module",
+  "license": "Apache-2.0",
+  "authors": [
+    {
+      "name": "Ben Poulson",
+      "email": "ben.poulson@perfbase.com"
+    }
+  ],
+  "require": {
+    "php": ">=8.1 <8.6",
+    "ext-json": "*",
+    "drupal/core": "^10.3 || ^11.0",
+    "perfbase/php-sdk": "^1.0.0"
+  },
+  "require-dev": {
+    "dealerdirect/phpcodesniffer-composer-installer": "^1.1",
+    "drupal/coder": "^8.3",
+    "mglaman/phpstan-drupal": "^2.0",
+    "phpstan/phpstan": "^2.1",
+    "phpunit/phpunit": "^9"
+  },
+  "autoload": {
+    "psr-4": {
+      "Perfbase\\Drupal\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Perfbase\\Drupal\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "lint": "composer run-script phpstan && composer run-script phpcs && composer run-script test",
+    "phpcs": "phpcs",
+    "test": "phpunit",
+    "phpstan": "phpstan analyse --memory-limit=2G --debug"
+  },
+  "extra": {
+    "drupal-scaffold": {
+      "locations": {
+        "web-root": "tests/fixtures/drupal/web"
+      }
+    }
+  },
+  "minimum-stability": "dev",
+  "prefer-stable": true,
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true,
+      "drupal/core-composer-scaffold": true
+    }
+  }
+}

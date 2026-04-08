@@ -1,0 +1,63 @@
+services:
+  perfbase.config_resolver:
+    class: Perfbase\Drupal\Config\ConfigResolver
+    arguments: ['@config.factory']
+
+  perfbase.error_handler:
+    class: Perfbase\Drupal\Support\ErrorHandler
+
+  perfbase.factory:
+    class: Perfbase\Drupal\Runtime\PerfbaseFactory
+    public: true
+    arguments:
+      - '@perfbase.config_resolver'
+      - '@perfbase.error_handler'
+
+  perfbase.lifecycle_registry:
+    class: Perfbase\Drupal\Runtime\ActiveLifecycleRegistry
+    public: true
+
+  perfbase.http_subscriber:
+    class: Perfbase\Drupal\EventSubscriber\HttpLifecycleSubscriber
+    arguments:
+      - '@perfbase.factory'
+      - '@perfbase.config_resolver'
+      - '@perfbase.error_handler'
+      - '@perfbase.lifecycle_registry'
+    tags:
+      - { name: event_subscriber }
+
+  perfbase.console_subscriber:
+    class: Perfbase\Drupal\EventSubscriber\ConsoleLifecycleSubscriber
+    arguments:
+      - '@perfbase.factory'
+      - '@perfbase.config_resolver'
+      - '@perfbase.error_handler'
+      - '@perfbase.lifecycle_registry'
+    tags:
+      - { name: event_subscriber }
+
+  perfbase.form.settings:
+    class: Perfbase\Drupal\Form\PerfbaseSettingsForm
+    arguments:
+      - '@perfbase.config_resolver'
+      - '@config.factory'
+      - '@config.typed'
+
+  perfbase.cron:
+    class: Perfbase\Drupal\Runtime\PerfbaseCronDecorator
+    decorates: cron
+    arguments:
+      - '@perfbase.cron.inner'
+      - '@perfbase.factory'
+      - '@perfbase.config_resolver'
+      - '@perfbase.error_handler'
+
+  perfbase.queue_worker_manager:
+    class: Perfbase\Drupal\Queue\PerfbaseQueueWorkerManagerDecorator
+    decorates: plugin.manager.queue_worker
+    arguments:
+      - '@perfbase.queue_worker_manager.inner'
+      - '@perfbase.factory'
+      - '@perfbase.config_resolver'
+      - '@perfbase.error_handler'

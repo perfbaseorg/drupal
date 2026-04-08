@@ -1,0 +1,29 @@
+enabled: false
+debug: false
+log_errors: true
+api_key: ''
+api_url: 'https://receiver.perfbase.com'
+timeout: 10
+proxy: ''
+flags: 8145
+sample_rate: 0.1
+profile_http: true
+profile_console: false
+profile_cron: true
+profile_queue: true
+environment: ''
+app_version: ''
+include:
+  http:
+    - '*'
+  console:
+    - '*'
+  cron:
+    - '*'
+  queue:
+    - '*'
+exclude:
+  http: []
+  console: []
+  cron: []
+  queue: []
