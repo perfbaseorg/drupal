@@ -1,8 +1,23 @@
-# Perfbase for Drupal
+<p align="center">
+  <a href="https://perfbase.com">
+    <img src="https://cdn.perfbase.com/img/logo-full.svg" alt="Perfbase" width="300">
+  </a>
+</p>
 
-Perfbase for Drupal is a Drupal 10/11 module that connects Drupal runtime lifecycles to the Perfbase PHP profiler and ingestion API.
+<h3 align="center">Perfbase for Drupal</h3>
+<p align="center">
+  Drupal integration for <a href="https://perfbase.com">Perfbase</a>.
+</p>
 
-The module stays thin by design. It does not implement its own transport, trace format, or profiler runtime. Those responsibilities remain in [`perfbase/php-sdk`](https://packagist.org/packages/perfbase/php-sdk) and the Perfbase PHP extension.
+<p align="center">
+  <a href="https://packagist.org/packages/perfbase/drupal"><img src="https://img.shields.io/packagist/v/perfbase/drupal" alt="Packagist Version"></a>
+  <a href="https://github.com/perfbaseorg/drupal/blob/main/LICENSE.txt"><img src="https://img.shields.io/packagist/l/perfbase/drupal" alt="License"></a>
+  <a href="https://github.com/perfbaseorg/drupal/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/perfbaseorg/drupal/ci.yml?branch=main" alt="CI"></a>
+  <img src="https://img.shields.io/badge/php-8.1%2B-blue" alt="PHP Version">
+  <img src="https://img.shields.io/badge/drupal-10.3--11.x-blue" alt="Drupal Version">
+</p>
+
+This module is a thin adapter over [`perfbase/php-sdk`](https://packagist.org/packages/perfbase/php-sdk). It connects Drupal runtime lifecycles to the Perfbase profiler and ingestion API without implementing its own transport, trace format, or profiler runtime.
 
 ## What It Supports
 
@@ -307,6 +322,14 @@ XDEBUG_MODE=coverage vendor/bin/phpunit -c phpunit.xml --coverage-text
 
 This package keeps Drupal scaffold output for fixture-based validation under [`tests/fixtures/drupal/web`](./tests/fixtures/drupal/web).
 
+## Documentation
+
+Full documentation is available at [perfbase.com/docs](https://perfbase.com/docs).
+
+- **Docs**: [perfbase.com/docs](https://perfbase.com/docs)
+- **Issues**: [github.com/perfbaseorg/drupal/issues](https://github.com/perfbaseorg/drupal/issues)
+- **Support**: [support@perfbase.com](mailto:support@perfbase.com)
+
 ## License
 
-Apache-2.0
+Apache-2.0. See [LICENSE.txt](LICENSE.txt).
