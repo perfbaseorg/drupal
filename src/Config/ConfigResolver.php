@@ -45,7 +45,7 @@ class ConfigResolver {
     'debug' => FALSE,
     'log_errors' => TRUE,
     'api_key' => '',
-    'api_url' => 'https://receiver.perfbase.com',
+    'api_url' => 'https://ingress.perfbase.cloud',
     'timeout' => 10,
     'proxy' => '',
     'flags' => FeatureFlags::DefaultFlags,

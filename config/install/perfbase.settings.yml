@@ -2,7 +2,7 @@ enabled: false
 debug: false
 log_errors: true
 api_key: ''
-api_url: 'https://receiver.perfbase.com'
+api_url: 'https://ingress.perfbase.cloud'
 timeout: 10
 proxy: ''
 flags: 8145

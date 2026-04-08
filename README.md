@@ -106,7 +106,7 @@ Use `settings.php` for deployment-time overrides that should win over saved conf
 $settings['perfbase'] = [
   'enabled' => TRUE,
   'api_key' => 'pb_live_xxxxx',
-  'api_url' => 'https://receiver.perfbase.com',
+  'api_url' => 'https://ingress.perfbase.cloud',
   'sample_rate' => 0.10,
   'profile_http' => TRUE,
   'profile_console' => FALSE,
@@ -125,7 +125,7 @@ $settings['perfbase'] = [
 | `debug` | bool | `false` | Re-throws profiler exceptions instead of failing open |
 | `log_errors` | bool | `true` | Logs profiler/runtime failures when not in debug mode |
 | `api_key` | string | `''` | Required for submission |
-| `api_url` | string | `https://receiver.perfbase.com` | Override for self-hosted or non-default receiver endpoints |
+| `api_url` | string | `https://ingress.perfbase.cloud` | Override for self-hosted or non-default receiver endpoints |
 | `timeout` | int | `10` | Submission timeout in seconds |
 | `proxy` | string | `''` | Optional outbound proxy URL |
 | `flags` | int | `8145` | Passed through to the shared SDK as Perfbase feature flags |
