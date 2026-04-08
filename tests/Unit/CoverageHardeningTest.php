@@ -329,7 +329,7 @@ public function getClient(): ?Perfbase {
           new ErrorHandler(),
           new ActiveLifecycleRegistry()
       );
-    $subscriber->onCommand(new ConsoleCommandEvent(new Command(''), new ArrayInput([]), $output));
+    $subscriber->onCommand(new ConsoleCommandEvent(NULL, new ArrayInput([]), $output));
     $this->assertSame(['console.unknown'], $perfbase->started);
   }
 
