@@ -2,11 +2,12 @@
 
 namespace Perfbase\Drupal\Tests\Unit;
 
+use Drupal\Core\Cache\CacheBackendInterface;
+use Drupal\Core\Extension\ModuleHandlerInterface;
 use Perfbase\SDK\Perfbase;
-use Drupal\Core\Queue\QueueWorkerManagerInterface;
 use Drupal\Core\Queue\QueueWorkerInterface;
 use Perfbase\Drupal\Config\ConfigResolver;
-use Perfbase\Drupal\Queue\PerfbaseQueueWorkerManagerDecorator;
+use Perfbase\Drupal\Queue\PerfbaseQueueWorkerManager;
 use Perfbase\Drupal\Queue\ProfiledQueueWorker;
 use Perfbase\Drupal\Runtime\PerfbaseFactory;
 use Perfbase\Drupal\Support\ErrorHandler;
@@ -133,64 +134,47 @@ class PerfbaseFactoryAndQueueTest extends TestCase {
   /**
    *
    */
-  public function testQueueManagerDecoratorProxiesManagerMethods(): void {
-    $inner = new class implements QueueWorkerManagerInterface {
+  public function testQueueWorkerManagerWrapsQueueWorkers(): void {
+    $manager = new class(
+      new \ArrayIterator([]),
+      $this->createMock(CacheBackendInterface::class),
+      $this->createMock(ModuleHandlerInterface::class),
+      new FakePerfbaseFactory(new TestPerfbase()),
+      $this->enabledResolver(),
+      new ErrorHandler()
+    ) extends PerfbaseQueueWorkerManager {
+
+      /**
+       * @param mixed $instance
+       *
+       * @return mixed
+       */
+      public function publicWrapInstance($instance, string $pluginId) {
+        return $this->wrapInstance($instance, $pluginId);
+      }
+
+    };
+
+    $worker = new class implements QueueWorkerInterface {
 
       /**
        *
        */
-      public function createInstance($plugin_id, array $configuration = []) {
-        return new class implements QueueWorkerInterface {
+      public function getPluginId(): string {
+        return 'worker';
+      }
 
-          /**
-           *
-           */
-          public function getPluginId(): string {
-            return 'worker';
-          }
-
-          /**
-           * @return array<string, mixed>
-           */
-          public function getPluginDefinition(): array {
-            return ['id' => 'worker'];
-          }
-
-          /**
-           *
-           */
-          public function processItem($data): void {
-          }
-
-        };
+      /**
+       * @return array<string, mixed>
+       */
+      public function getPluginDefinition(): array {
+        return ['id' => 'worker'];
       }
 
       /**
        *
        */
-      public function getDefinitions(): array {
-        return ['worker' => ['id' => 'worker']];
-      }
-
-      /**
-       *
-       */
-      public function getDefinition($plugin_id, $exception_on_invalid = TRUE): array {
-        return ['id' => $plugin_id, 'strict' => $exception_on_invalid];
-      }
-
-      /**
-       *
-       */
-      public function hasDefinition($plugin_id): bool {
-        return $plugin_id === 'worker';
-      }
-
-      /**
-       *
-       */
-      public function getInstance(array $options) {
-        return $options;
+      public function processItem($data): void {
       }
 
       /**
@@ -202,72 +186,19 @@ class PerfbaseFactoryAndQueueTest extends TestCase {
 
     };
 
-    $decorator = new PerfbaseQueueWorkerManagerDecorator(
-          $inner,
-          new FakePerfbaseFactory(new TestPerfbase()),
-          $this->enabledResolver(),
-          new ErrorHandler()
-      );
+    $wrapped = $manager->publicWrapInstance($worker, 'worker');
 
-    $this->assertInstanceOf(ProfiledQueueWorker::class, $decorator->createInstance('worker'));
-    $this->assertSame(['worker' => ['id' => 'worker']], $decorator->getDefinitions());
-    $this->assertSame(['id' => 'worker', 'strict' => TRUE], $decorator->getDefinition('worker'));
-    $this->assertTrue($decorator->hasDefinition('worker'));
-    $this->assertSame(['id' => 1], $decorator->getInstance(['id' => 1]));
-    $this->assertSame('VALUE', $decorator->extra('value'));
+    $this->assertInstanceOf(ProfiledQueueWorker::class, $wrapped);
+    $this->assertSame('VALUE', $wrapped->extra('value'));
   }
 
   /**
    *
    */
-  public function testQueueManagerDecoratorPreservesNullForMissingDefinitionWhenExceptionsDisabled(): void {
-    $inner = new class implements QueueWorkerManagerInterface {
+  public function testQueueWorkerManagerUsesInheritedGetDefinitionImplementation(): void {
+    $method = new \ReflectionMethod(PerfbaseQueueWorkerManager::class, 'getDefinition');
 
-      /**
-       *
-       */
-      public function createInstance($plugin_id, array $configuration = []) {
-        return new DummyQueueWorker();
-      }
-
-      /**
-       *
-       */
-      public function getDefinitions(): array {
-        return [];
-      }
-
-      /**
-       *
-       */
-      public function getDefinition($plugin_id, $exception_on_invalid = TRUE) {
-        return $exception_on_invalid ? ['id' => $plugin_id] : NULL;
-      }
-
-      /**
-       *
-       */
-      public function hasDefinition($plugin_id): bool {
-        return FALSE;
-      }
-
-      /**
-       *
-       */
-      public function getInstance(array $options) {
-        return $options;
-      }
-
-    };
-
-    $decorator = new PerfbaseQueueWorkerManagerDecorator(
-      $inner,
-      new FakePerfbaseFactory(new TestPerfbase()),
-      $this->enabledResolver(),
-      new ErrorHandler()
-    );
-
-    $this->assertNull($decorator->getDefinition('missing', FALSE));
+    $this->assertNotSame(PerfbaseQueueWorkerManager::class, $method->getDeclaringClass()->getName());
   }
 
 }

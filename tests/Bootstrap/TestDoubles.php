@@ -289,6 +289,27 @@ else {
       return $this->values[$key] ?? $default;
     }
 
+    /**
+     *
+     */
+    public function setErrorByName($name, $message = '') {
+      return $this;
+    }
+
+    /**
+     *
+     */
+    public function clearErrors() {
+      return $this;
+    }
+
+    /**
+     *
+     */
+    public function getErrors() {
+      return [];
+    }
+
   }
 }
 

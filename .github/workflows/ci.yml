@@ -38,7 +38,7 @@ jobs:
         run: composer require drupal/core:${{ matrix.drupal }} --no-update
 
       - name: Install dependencies
-        run: composer update -W --prefer-dist --no-progress --no-interaction
+        run: composer update -W --prefer-dist --prefer-stable --no-progress --no-interaction
 
       - name: Run PHPStan
         run: composer run phpstan

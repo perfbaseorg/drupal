@@ -200,4 +200,111 @@ class PerfbaseSettingsFormTest extends TestCase {
     $this->assertSame([], $saved->get('exclude')['cron']);
   }
 
+  /**
+   *
+   */
+  public function testValidateFormRejectsTimeoutBelowOne(): void {
+    $configFactory = new ArrayConfigFactory();
+    $form = new PerfbaseSettingsForm(
+      new ConfigResolver($configFactory, []),
+      $configFactory,
+      $this->createMock(TypedConfigManagerInterface::class)
+    );
+
+    $formState = new TestFormState([
+      'timeout' => 0,
+      'flags' => 0,
+      'sample_rate' => 0.1,
+    ]);
+    $builtForm = [];
+
+    $form->validateForm($builtForm, $formState);
+
+    $this->assertArrayHasKey('timeout', $formState->getErrors());
+  }
+
+  /**
+   *
+   */
+  public function testValidateFormRejectsSampleRateOutsideRange(): void {
+    $configFactory = new ArrayConfigFactory();
+    $form = new PerfbaseSettingsForm(
+      new ConfigResolver($configFactory, []),
+      $configFactory,
+      $this->createMock(TypedConfigManagerInterface::class)
+    );
+
+    $formState = new TestFormState([
+      'timeout' => 10,
+      'flags' => 0,
+      'sample_rate' => 1.5,
+    ]);
+    $builtForm = [];
+
+    $form->validateForm($builtForm, $formState);
+
+    $this->assertArrayHasKey('sample_rate', $formState->getErrors());
+  }
+
+  /**
+   *
+   */
+  public function testValidateFormRejectsNegativeFlags(): void {
+    $configFactory = new ArrayConfigFactory();
+    $form = new PerfbaseSettingsForm(
+      new ConfigResolver($configFactory, []),
+      $configFactory,
+      $this->createMock(TypedConfigManagerInterface::class)
+    );
+
+    $formState = new TestFormState([
+      'timeout' => 10,
+      'flags' => -1,
+      'sample_rate' => 0.1,
+    ]);
+    $builtForm = [];
+
+    $form->validateForm($builtForm, $formState);
+
+    $this->assertArrayHasKey('flags', $formState->getErrors());
+  }
+
+  /**
+   *
+   */
+  public function testValidateFormRejectsInvalidRegexFiltersAcrossContexts(): void {
+    $configFactory = new ArrayConfigFactory();
+    $form = new PerfbaseSettingsForm(
+      new ConfigResolver($configFactory, []),
+      $configFactory,
+      $this->createMock(TypedConfigManagerInterface::class)
+    );
+
+    $fields = [
+      'include_http',
+      'include_console',
+      'include_cron',
+      'include_queue',
+      'exclude_http',
+      'exclude_console',
+      'exclude_cron',
+      'exclude_queue',
+    ];
+
+    foreach ($fields as $field) {
+      $formState = new TestFormState([
+        'timeout' => 10,
+        'flags' => 0,
+        'sample_rate' => 0.1,
+        $field => '/[unterminated/',
+      ]);
+      $builtForm = [];
+
+      $formState->clearErrors();
+      $form->validateForm($builtForm, $formState);
+
+      $this->assertArrayHasKey($field, $formState->getErrors(), $field);
+    }
+  }
+
 }

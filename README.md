@@ -218,11 +218,11 @@ Implementation:
 
 ### Queue
 
-Queue profiling is implemented by decorating `plugin.manager.queue_worker` and wrapping worker instances returned by `createInstance()`.
+Queue profiling is implemented by replacing `plugin.manager.queue_worker` with a Perfbase-aware queue worker manager and wrapping worker instances returned by `createInstance()`.
 
 Implementation:
 
-- [`src/Queue/PerfbaseQueueWorkerManagerDecorator.php`](./src/Queue/PerfbaseQueueWorkerManagerDecorator.php)
+- [`src/Queue/PerfbaseQueueWorkerManager.php`](./src/Queue/PerfbaseQueueWorkerManager.php)
 - [`src/Queue/ProfiledQueueWorker.php`](./src/Queue/ProfiledQueueWorker.php)
 - [`src/Lifecycle/QueueItemLifecycle.php`](./src/Lifecycle/QueueItemLifecycle.php)
 

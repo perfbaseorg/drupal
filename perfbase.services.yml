@@ -53,11 +53,13 @@ services:
       - '@perfbase.config_resolver'
       - '@perfbase.error_handler'
 
-  perfbase.queue_worker_manager:
-    class: Perfbase\Drupal\Queue\PerfbaseQueueWorkerManagerDecorator
-    decorates: plugin.manager.queue_worker
+  plugin.manager.queue_worker:
+    class: Perfbase\Drupal\Queue\PerfbaseQueueWorkerManager
+    parent: default_plugin_manager
     arguments:
-      - '@perfbase.queue_worker_manager.inner'
+      - '@container.namespaces'
+      - '@cache.discovery'
+      - '@module_handler'
       - '@perfbase.factory'
       - '@perfbase.config_resolver'
       - '@perfbase.error_handler'

@@ -174,6 +174,43 @@ class PerfbaseSettingsForm extends ConfigFormBase {
   /**
    * @param array<mixed> $form
    */
+  public function validateForm(array &$form, FormStateInterface $form_state): void {
+    $timeout = $this->intValue($form_state->getValue('timeout'));
+    if ($timeout < 1) {
+      $form_state->setErrorByName('timeout', $this->t('Timeout must be at least 1 second.'));
+    }
+
+    $flags = $this->intValue($form_state->getValue('flags'));
+    if ($flags < 0) {
+      $form_state->setErrorByName('flags', $this->t('Feature flags bitmask cannot be negative.'));
+    }
+
+    $sampleRate = $this->floatValue($form_state->getValue('sample_rate'));
+    if ($sampleRate < 0.0 || $sampleRate > 1.0) {
+      $form_state->setErrorByName('sample_rate', $this->t('Sample rate must be between 0 and 1.'));
+    }
+
+    foreach (['http', 'console', 'cron', 'queue'] as $context) {
+      $this->validateRegexFilters(
+        $form_state,
+        'include_' . $context,
+        $this->stringValue($form_state->getValue('include_' . $context)),
+        'Include'
+      );
+      $this->validateRegexFilters(
+        $form_state,
+        'exclude_' . $context,
+        $this->stringValue($form_state->getValue('exclude_' . $context)),
+        'Exclude'
+      );
+    }
+
+    parent::validateForm($form, $form_state);
+  }
+
+  /**
+   * @param array<mixed> $form
+   */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
     $config = $this->config('perfbase.settings');
 
@@ -221,6 +258,25 @@ class PerfbaseSettingsForm extends ConfigFormBase {
     });
 
     return array_values($lines);
+  }
+
+  private function validateRegexFilters(FormStateInterface $form_state, string $fieldName, string $value, string $label): void {
+    foreach ($this->parseFilterLines($value) as $filter) {
+      if (!preg_match('/^\/.*\/$/', $filter)) {
+        continue;
+      }
+
+      if (@preg_match($filter, '') === FALSE) {
+        $form_state->setErrorByName(
+          $fieldName,
+          $this->t('@label filter contains an invalid regular expression: @filter', [
+            '@label' => $label,
+            '@filter' => $filter,
+          ])
+        );
+        return;
+      }
+    }
   }
 
   /**

@@ -33,7 +33,7 @@ class ServiceDefinitionsTest extends TestCase {
     $httpSubscriber = is_array($definitions['perfbase.http_subscriber'] ?? NULL) ? $definitions['perfbase.http_subscriber'] : [];
     $consoleSubscriber = is_array($definitions['perfbase.console_subscriber'] ?? NULL) ? $definitions['perfbase.console_subscriber'] : [];
     $cronDecorator = is_array($definitions['perfbase.cron'] ?? NULL) ? $definitions['perfbase.cron'] : [];
-    $queueDecorator = is_array($definitions['perfbase.queue_worker_manager'] ?? NULL) ? $definitions['perfbase.queue_worker_manager'] : [];
+    $queueWorkerManager = is_array($definitions['plugin.manager.queue_worker'] ?? NULL) ? $definitions['plugin.manager.queue_worker'] : [];
 
     $this->assertSame(
           'Perfbase\Drupal\EventSubscriber\HttpLifecycleSubscriber',
@@ -44,7 +44,8 @@ class ServiceDefinitionsTest extends TestCase {
           $consoleSubscriber['class'] ?? NULL
       );
     $this->assertSame('cron', $cronDecorator['decorates'] ?? NULL);
-    $this->assertSame('plugin.manager.queue_worker', $queueDecorator['decorates'] ?? NULL);
+    $this->assertSame('Perfbase\Drupal\Queue\PerfbaseQueueWorkerManager', $queueWorkerManager['class'] ?? NULL);
+    $this->assertSame('default_plugin_manager', $queueWorkerManager['parent'] ?? NULL);
   }
 
   /**

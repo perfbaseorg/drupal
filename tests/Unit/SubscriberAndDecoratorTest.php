@@ -2,11 +2,13 @@
 
 namespace Perfbase\Drupal\Tests\Unit;
 
+use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\CronInterface;
+use Drupal\Core\Extension\ModuleHandlerInterface;
 use Perfbase\Drupal\Config\ConfigResolver;
 use Perfbase\Drupal\EventSubscriber\ConsoleLifecycleSubscriber;
 use Perfbase\Drupal\EventSubscriber\HttpLifecycleSubscriber;
-use Perfbase\Drupal\Queue\PerfbaseQueueWorkerManagerDecorator;
+use Perfbase\Drupal\Queue\PerfbaseQueueWorkerManager;
 use Perfbase\Drupal\Queue\ProfiledQueueWorker;
 use Perfbase\Drupal\Runtime\ActiveLifecycleRegistry;
 use Perfbase\Drupal\Runtime\PerfbaseCronDecorator;
@@ -14,7 +16,6 @@ use Perfbase\Drupal\Support\ErrorHandler;
 use Perfbase\Drupal\Tests\Bootstrap\ArrayConfigFactory;
 use Perfbase\Drupal\Tests\Bootstrap\DummyQueueWorker;
 use Perfbase\Drupal\Tests\Bootstrap\FakePerfbaseFactory;
-use Perfbase\Drupal\Tests\Bootstrap\FakeQueueWorkerManager;
 use Perfbase\Drupal\Tests\Bootstrap\TestPerfbase;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Output\NullOutput;
@@ -178,14 +179,27 @@ class SubscriberAndDecoratorTest extends TestCase {
    */
   public function testQueueManagerWrapsWorkers(): void {
     $perfbase = new TestPerfbase();
-    $manager = new PerfbaseQueueWorkerManagerDecorator(
-          new FakeQueueWorkerManager(new DummyQueueWorker()),
-          new FakePerfbaseFactory($perfbase),
-          $this->resolver(),
-          new ErrorHandler()
-      );
+    $manager = new class(
+      new \ArrayIterator([]),
+      $this->createMock(CacheBackendInterface::class),
+      $this->createMock(ModuleHandlerInterface::class),
+      new FakePerfbaseFactory($perfbase),
+      $this->resolver(),
+      new ErrorHandler()
+    ) extends PerfbaseQueueWorkerManager {
 
-    $worker = $manager->createInstance('test_worker');
+      /**
+       * @param mixed $instance
+       *
+       * @return mixed
+       */
+      public function publicWrapInstance($instance, string $pluginId) {
+        return $this->wrapInstance($instance, $pluginId);
+      }
+
+    };
+
+    $worker = $manager->publicWrapInstance(new DummyQueueWorker(), 'test_worker');
 
     $this->assertInstanceOf(ProfiledQueueWorker::class, $worker);
 
