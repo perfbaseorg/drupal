@@ -244,7 +244,7 @@ class TestPerfbase extends Perfbase {
   /**
    *
    */
-  public function reset() {
+  public function reset(): void {
   }
 
 }
