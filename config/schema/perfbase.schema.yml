@@ -29,6 +29,14 @@ perfbase.settings:
     sample_rate:
       type: float
       label: 'Sample rate'
+    exclude_admin_routes:
+      type: boolean
+      label: 'Exclude Drupal admin routes'
+    profile_http_status_codes:
+      type: sequence
+      label: 'HTTP status codes to submit'
+      sequence:
+        type: integer
     profile_http:
       type: boolean
       label: 'Profile HTTP'

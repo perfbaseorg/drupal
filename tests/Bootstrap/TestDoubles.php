@@ -200,6 +200,10 @@ class TestPerfbase extends Perfbase {
 
   public SubmitResult $submitResult;
 
+  public int $submitCalls = 0;
+
+  public int $resetCalls = 0;
+
   public function __construct() {
     $this->submitResult = SubmitResult::success();
   }
@@ -224,6 +228,8 @@ class TestPerfbase extends Perfbase {
    *
    */
   public function submitTrace(): SubmitResult {
+    $this->submitCalls++;
+
     return $this->submitResult;
   }
 
@@ -245,6 +251,7 @@ class TestPerfbase extends Perfbase {
    *
    */
   public function reset(): void {
+    $this->resetCalls++;
   }
 
 }

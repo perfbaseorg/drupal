@@ -105,10 +105,10 @@ class CoverageHardeningTest extends TestCase {
     $components = SpanNaming::httpFilterComponents($request);
 
     $this->assertContains('POST orders.view', $components);
-    $this->assertSame('console.cache:rebuild', SpanNaming::forConsole('cache:rebuild'));
-    $this->assertSame('cron.run', SpanNaming::forCron('cron.run'));
-    $this->assertSame('cron.custom', SpanNaming::forCron('custom'));
-    $this->assertSame('queue.worker.alpha', SpanNaming::forQueue('worker.alpha'));
+    $this->assertSame('artisan', SpanNaming::forConsole('cache:rebuild'));
+    $this->assertSame('cron', SpanNaming::forCron('cron.run'));
+    $this->assertSame('cron', SpanNaming::forCron('custom'));
+    $this->assertSame('queue', SpanNaming::forQueue('worker.alpha'));
   }
 
   /**
@@ -238,6 +238,43 @@ class CoverageHardeningTest extends TestCase {
   /**
    *
    */
+  public function testAbstractProfilerCanDropTraceWithoutSubmitting(): void {
+    $perfbase = new TestPerfbase();
+
+    $lifecycle = new class(
+            'test.drop',
+            new FakePerfbaseFactory($perfbase),
+            $this->resolver(),
+            new ErrorHandler()
+        ) extends AbstractDrupalProfiler {
+
+      /**
+       *
+       */
+      protected function shouldProfile(): bool {
+        return TRUE;
+      }
+
+      /**
+       *
+       */
+      protected function shouldSubmitTrace(): bool {
+        return FALSE;
+      }
+
+    };
+
+    $lifecycle->startProfiling();
+    $lifecycle->stopProfiling();
+
+    $this->assertSame(0, $perfbase->submitCalls);
+    $this->assertSame(1, $perfbase->resetCalls);
+    $this->assertFalse($lifecycle->wasStarted());
+  }
+
+  /**
+   *
+   */
   public function testAbstractProfilerNoopsWhenFactoryReturnsNullOrSamplingFails(): void {
     $lifecycle = new class(
             'null.span',
@@ -320,7 +357,7 @@ public function getClient(): ?Perfbase {
 
     $output = new NullOutput();
     $subscriber->onCommand(new ConsoleCommandEvent(NULL, new ArrayInput(['queue:work']), $output));
-    $this->assertSame(['console.queue:work'], $perfbase->started);
+    $this->assertSame(['artisan'], $perfbase->started);
 
     $subscriber = new ConsoleLifecycleSubscriber(
           new FakePerfbaseFactory($perfbase = new TestPerfbase()),
@@ -329,7 +366,7 @@ public function getClient(): ?Perfbase {
           new ActiveLifecycleRegistry()
       );
     $subscriber->onCommand(new ConsoleCommandEvent(NULL, new ArrayInput([]), $output));
-    $this->assertSame(['console.unknown'], $perfbase->started);
+    $this->assertSame(['artisan'], $perfbase->started);
   }
 
   /**
@@ -362,7 +399,7 @@ public function getClient(): ?Perfbase {
     }
 
     $this->assertSame('cron failed', $perfbase->attributes['exception']);
-    $this->assertSame(['cron.run'], $perfbase->stopped);
+    $this->assertSame(['cron'], $perfbase->stopped);
   }
 
 }

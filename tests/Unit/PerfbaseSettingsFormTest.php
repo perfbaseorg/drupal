@@ -120,11 +120,13 @@ class PerfbaseSettingsFormTest extends TestCase {
   public function testBuildFormUsesResolvedConfig(): void {
     $configFactory = new ArrayConfigFactory([
       'perfbase.settings' => [
-        'enabled' => TRUE,
-        'api_key' => 'stored-token',
-        'profile_console' => TRUE,
-        'include' => [
-          'http' => ['admin/*'],
+      'enabled' => TRUE,
+      'api_key' => 'stored-token',
+      'profile_console' => TRUE,
+      'exclude_admin_routes' => FALSE,
+      'profile_http_status_codes' => [200, 404],
+      'include' => [
+        'http' => ['admin/*'],
           'console' => ['cache:*'],
           'cron' => ['cron.run'],
           'queue' => ['queue.*'],
@@ -143,6 +145,8 @@ class PerfbaseSettingsFormTest extends TestCase {
     $this->assertTrue($built['enabled']['#default_value']);
     $this->assertSame('stored-token', $built['api_key']['#default_value']);
     $this->assertTrue($built['profile_console']['#default_value']);
+    $this->assertFalse($built['exclude_admin_routes']['#default_value']);
+    $this->assertSame('200, 404', $built['profile_http_status_codes']['#default_value']);
     $this->assertSame("admin/*", $built['include_http']['#default_value']);
     $this->assertSame("cache:*", $built['include_console']['#default_value']);
   }
@@ -168,6 +172,8 @@ class PerfbaseSettingsFormTest extends TestCase {
       'proxy' => 'http://proxy.example.test:8080',
       'flags' => 99,
       'sample_rate' => 0.4,
+      'exclude_admin_routes' => FALSE,
+      'profile_http_status_codes' => "200-204, 404\n422",
       'environment' => 'staging',
       'app_version' => '2026.04.07',
       'profile_http' => TRUE,
@@ -194,6 +200,8 @@ class PerfbaseSettingsFormTest extends TestCase {
     $this->assertSame('https://receiver.example.test', $saved->get('api_url'));
     $this->assertSame(15, $saved->get('timeout'));
     $this->assertSame(0.4, $saved->get('sample_rate'));
+    $this->assertFalse($saved->get('exclude_admin_routes'));
+    $this->assertSame([200, 201, 202, 203, 204, 404, 422], $saved->get('profile_http_status_codes'));
     $this->assertSame(['admin/*', 'user/*'], $saved->get('include')['http']);
     $this->assertSame(['worker.alpha', 'worker.beta'], $saved->get('include')['queue']);
     $this->assertSame(['healthz'], $saved->get('exclude')['http']);
@@ -267,6 +275,30 @@ class PerfbaseSettingsFormTest extends TestCase {
     $form->validateForm($builtForm, $formState);
 
     $this->assertArrayHasKey('flags', $formState->getErrors());
+  }
+
+  /**
+   *
+   */
+  public function testValidateFormRejectsInvalidHttpStatusCodes(): void {
+    $configFactory = new ArrayConfigFactory();
+    $form = new PerfbaseSettingsForm(
+      new ConfigResolver($configFactory, []),
+      $configFactory,
+      $this->createMock(TypedConfigManagerInterface::class)
+    );
+
+    $formState = new TestFormState([
+      'timeout' => 10,
+      'flags' => 0,
+      'sample_rate' => 0.1,
+      'profile_http_status_codes' => '99, nope, 600, 500-400',
+    ]);
+    $builtForm = [];
+
+    $form->validateForm($builtForm, $formState);
+
+    $this->assertArrayHasKey('profile_http_status_codes', $formState->getErrors());
   }
 
   /**

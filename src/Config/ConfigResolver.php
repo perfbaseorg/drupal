@@ -10,6 +10,7 @@ use Perfbase\SDK\FeatureFlags;
  * Resolves module configuration from defaults, saved config, and settings.php.
  *
  * @phpstan-type FilterList array<int, string>
+ * @phpstan-type StatusCodeList array<int, int>
  * @phpstan-type FilterTree array{
  *   http: FilterList,
  *   console: FilterList,
@@ -26,6 +27,8 @@ use Perfbase\SDK\FeatureFlags;
  *   proxy: string,
  *   flags: int,
  *   sample_rate: float,
+ *   profile_http_status_codes: StatusCodeList,
+ *   exclude_admin_routes: bool,
  *   profile_http: bool,
  *   profile_console: bool,
  *   profile_cron: bool,
@@ -38,7 +41,7 @@ use Perfbase\SDK\FeatureFlags;
  */
 class ConfigResolver {
   /**
-   * @var PerfbaseConfig
+   * @var array<string, mixed>
    */
   private const DEFAULTS = [
     'enabled' => FALSE,
@@ -50,6 +53,7 @@ class ConfigResolver {
     'proxy' => '',
     'flags' => FeatureFlags::DefaultFlags,
     'sample_rate' => 0.1,
+    'exclude_admin_routes' => TRUE,
     'profile_http' => TRUE,
     'profile_console' => FALSE,
     'profile_cron' => TRUE,
@@ -88,10 +92,12 @@ class ConfigResolver {
    * @return PerfbaseConfig
    */
   public function getConfig(): array {
+    $savedConfig = $this->readSavedConfig();
+    $settingsOverrides = $this->getSettingsOverrides();
     $config = array_replace_recursive(
       self::DEFAULTS,
-      $this->readSavedConfig(),
-      $this->getSettingsOverrides()
+      $savedConfig,
+      $settingsOverrides
     );
 
     return [
@@ -104,6 +110,8 @@ class ConfigResolver {
       'proxy' => $this->toString($config['proxy'] ?? self::DEFAULTS['proxy']),
       'flags' => $this->toInt($config['flags'] ?? self::DEFAULTS['flags']),
       'sample_rate' => $this->toFloat($config['sample_rate'] ?? self::DEFAULTS['sample_rate']),
+      'profile_http_status_codes' => $this->resolveHttpStatusCodes($savedConfig, $settingsOverrides),
+      'exclude_admin_routes' => $this->toBool($config['exclude_admin_routes'] ?? self::DEFAULTS['exclude_admin_routes']),
       'profile_http' => $this->toBool($config['profile_http'] ?? self::DEFAULTS['profile_http']),
       'profile_console' => $this->toBool($config['profile_console'] ?? self::DEFAULTS['profile_console']),
       'profile_cron' => $this->toBool($config['profile_cron'] ?? self::DEFAULTS['profile_cron']),
@@ -156,6 +164,7 @@ class ConfigResolver {
       'proxy',
       'flags',
       'sample_rate',
+      'exclude_admin_routes',
       'profile_http',
       'profile_console',
       'profile_cron',
@@ -169,6 +178,11 @@ class ConfigResolver {
       if ($value !== NULL) {
         $saved[$key] = $value;
       }
+    }
+
+    $statusCodes = $config->get('profile_http_status_codes');
+    if ($statusCodes !== NULL) {
+      $saved['profile_http_status_codes'] = $statusCodes;
     }
 
     $include = $this->normalizeFilterTree($config->get('include'), self::DEFAULTS['include']);
@@ -240,6 +254,66 @@ class ConfigResolver {
     }
 
     return $normalized;
+  }
+
+  /**
+   * @param array<string, mixed> $savedConfig
+   * @param array<string, mixed> $settingsOverrides
+   *
+   * @return StatusCodeList
+   */
+  private function resolveHttpStatusCodes(array $savedConfig, array $settingsOverrides): array {
+    $default = $this->defaultHttpStatusCodes();
+
+    if (array_key_exists('profile_http_status_codes', $settingsOverrides)) {
+      return $this->normalizeStatusCodeList($settingsOverrides['profile_http_status_codes'], $default);
+    }
+
+    if (array_key_exists('profile_http_status_codes', $savedConfig)) {
+      return $this->normalizeStatusCodeList($savedConfig['profile_http_status_codes'], $default);
+    }
+
+    return $default;
+  }
+
+  /**
+   * @param mixed $value
+   * @param StatusCodeList $fallback
+   *
+   * @return StatusCodeList
+   */
+  private function normalizeStatusCodeList($value, array $fallback): array {
+    if (!is_array($value)) {
+      return $fallback;
+    }
+
+    $normalized = [];
+
+    foreach ($value as $item) {
+      if (is_int($item) && $item >= 100 && $item <= 599) {
+        $normalized[] = $item;
+        continue;
+      }
+
+      if (is_string($item) && ctype_digit($item)) {
+        $statusCode = (int) $item;
+        if ($statusCode >= 100 && $statusCode <= 599) {
+          $normalized[] = $statusCode;
+        }
+      }
+    }
+
+    return array_values(array_unique($normalized));
+  }
+
+  /**
+   * @return StatusCodeList
+   */
+  private function defaultHttpStatusCodes(): array {
+    /** @var StatusCodeList $statusCodes */
+    $statusCodes = array_merge(range(200, 299), range(500, 599));
+
+    return $statusCodes;
   }
 
   /**

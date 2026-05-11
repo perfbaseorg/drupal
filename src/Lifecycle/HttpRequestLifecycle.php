@@ -17,6 +17,8 @@ use Symfony\Component\HttpFoundation\Response;
 class HttpRequestLifecycle extends AbstractDrupalProfiler {
   private Request $request;
 
+  private ?int $responseStatusCode = NULL;
+
   public function __construct(
     Request $request,
     PerfbaseFactoryInterface $factory,
@@ -37,7 +39,8 @@ class HttpRequestLifecycle extends AbstractDrupalProfiler {
    *
    */
   public function setResponse(Response $response): void {
-    $this->setAttribute('http_status_code', (string) $response->getStatusCode());
+    $this->responseStatusCode = $response->getStatusCode();
+    $this->setAttribute('http_status_code', (string) $this->responseStatusCode);
   }
 
   /**
@@ -49,6 +52,10 @@ class HttpRequestLifecycle extends AbstractDrupalProfiler {
     }
 
     if (empty($this->config['profile_http']) || !$this->isProfilerAvailable()) {
+      return FALSE;
+    }
+
+    if (!empty($this->config['exclude_admin_routes']) && $this->isAdminRoute()) {
       return FALSE;
     }
 
@@ -86,6 +93,38 @@ class HttpRequestLifecycle extends AbstractDrupalProfiler {
     if (is_object($user) && method_exists($user, 'id')) {
       $this->setAttribute('user_id', (string) $user->id());
     }
+  }
+
+  /**
+   *
+   */
+  protected function shouldSubmitTrace(): bool {
+    if ($this->responseStatusCode === NULL) {
+      return TRUE;
+    }
+
+    return in_array($this->responseStatusCode, $this->config['profile_http_status_codes'], TRUE);
+  }
+
+  /**
+   *
+   */
+  private function isAdminRoute(): bool {
+    $adminRoute = $this->request->attributes->get('_admin_route');
+
+    if (is_bool($adminRoute)) {
+      return $adminRoute;
+    }
+
+    if (is_int($adminRoute) || is_float($adminRoute)) {
+      return $adminRoute !== 0;
+    }
+
+    if (!is_string($adminRoute)) {
+      return FALSE;
+    }
+
+    return in_array(strtolower(trim($adminRoute)), ['1', 'true', 'yes', 'on'], TRUE);
   }
 
 }

@@ -121,6 +121,8 @@ class SubscriberAndDecoratorTest extends TestCase {
 
     $this->assertSame('fail', $perfbase->attributes['exception']);
     $this->assertSame('500', $perfbase->attributes['http_status_code']);
+    $this->assertSame(1, $perfbase->submitCalls);
+    $this->assertSame(0, $perfbase->resetCalls);
   }
 
   /**

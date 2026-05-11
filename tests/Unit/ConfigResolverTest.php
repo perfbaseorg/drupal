@@ -29,6 +29,7 @@ class ConfigResolverTest extends TestCase {
             'enabled' => TRUE,
             'api_key' => 'override-key',
             'sample_rate' => 0.5,
+            'profile_http_status_codes' => [200, 404],
             'include' => ['http' => ['override/*']],
           ]
       );
@@ -38,7 +39,64 @@ class ConfigResolverTest extends TestCase {
     $this->assertTrue($config['enabled']);
     $this->assertSame('override-key', $config['api_key']);
     $this->assertSame(0.5, $config['sample_rate']);
+    $this->assertSame([200, 404], $config['profile_http_status_codes']);
     $this->assertSame(['override/*'], $config['include']['http']);
+  }
+
+  /**
+   *
+   */
+  public function testDefaultProfileHttpStatusCodesExclude404(): void {
+    $resolver = new ConfigResolver(new ArrayConfigFactory());
+
+    $config = $resolver->getConfig();
+
+    $this->assertTrue($config['exclude_admin_routes']);
+    $this->assertContains(200, $config['profile_http_status_codes']);
+    $this->assertContains(299, $config['profile_http_status_codes']);
+    $this->assertContains(500, $config['profile_http_status_codes']);
+    $this->assertContains(599, $config['profile_http_status_codes']);
+    $this->assertNotContains(404, $config['profile_http_status_codes']);
+  }
+
+  /**
+   *
+   */
+  public function testExcludeAdminRoutesCanBeDisabled(): void {
+    $resolver = new ConfigResolver(
+          new ArrayConfigFactory([
+            'perfbase.settings' => [
+              'exclude_admin_routes' => TRUE,
+            ],
+          ]),
+          [
+            'exclude_admin_routes' => FALSE,
+          ]
+      );
+
+    $config = $resolver->getConfig();
+
+    $this->assertFalse($config['exclude_admin_routes']);
+  }
+
+  /**
+   *
+   */
+  public function testProfileHttpStatusCodesCanBeOverriddenToEmptyArray(): void {
+    $resolver = new ConfigResolver(
+          new ArrayConfigFactory([
+            'perfbase.settings' => [
+              'profile_http_status_codes' => [200, 201, 202],
+            ],
+          ]),
+          [
+            'profile_http_status_codes' => [],
+          ]
+      );
+
+    $config = $resolver->getConfig();
+
+    $this->assertSame([], $config['profile_http_status_codes']);
   }
 
   /**

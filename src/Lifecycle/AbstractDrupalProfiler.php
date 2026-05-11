@@ -99,6 +99,12 @@ abstract class AbstractDrupalProfiler {
         return;
       }
 
+      if (!$this->shouldSubmitTrace()) {
+        $perfbase->reset();
+        $this->started = FALSE;
+        return;
+      }
+
       $result = $perfbase->submitTrace();
       $this->started = FALSE;
 
@@ -246,5 +252,12 @@ abstract class AbstractDrupalProfiler {
    *
    */
   abstract protected function shouldProfile(): bool;
+
+  /**
+   *
+   */
+  protected function shouldSubmitTrace(): bool {
+    return TRUE;
+  }
 
 }

@@ -124,6 +124,12 @@ class PerfbaseSettingsForm extends ConfigFormBase {
       '#min' => 0,
       '#max' => 1,
     ];
+    $form['profile_http_status_codes'] = [
+      '#type' => 'textarea',
+      '#title' => $this->t('HTTP status codes to submit'),
+      '#default_value' => $this->formatStatusCodes($config['profile_http_status_codes']),
+      '#description' => $this->t('Comma-separated or newline-separated HTTP status codes or ranges. Only HTTP responses with these codes will be submitted. Example: 200-299, 500-599, 404.'),
+    ];
     $form['environment'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Environment'),
@@ -138,6 +144,12 @@ class PerfbaseSettingsForm extends ConfigFormBase {
       '#type' => 'checkbox',
       '#title' => $this->t('Profile HTTP requests'),
       '#default_value' => !empty($config['profile_http']),
+    ];
+    $form['exclude_admin_routes'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Exclude Drupal admin routes'),
+      '#default_value' => !empty($config['exclude_admin_routes']),
+      '#description' => $this->t('Skip profiling requests for routes marked with Drupal\'s admin-route metadata.'),
     ];
     $form['profile_console'] = [
       '#type' => 'checkbox',
@@ -190,6 +202,12 @@ class PerfbaseSettingsForm extends ConfigFormBase {
       $form_state->setErrorByName('sample_rate', $this->t('Sample rate must be between 0 and 1.'));
     }
 
+    $this->validateStatusCodes(
+      $form_state,
+      'profile_http_status_codes',
+      $this->stringValue($form_state->getValue('profile_http_status_codes'))
+    );
+
     foreach (['http', 'console', 'cron', 'queue'] as $context) {
       $this->validateRegexFilters(
         $form_state,
@@ -224,9 +242,11 @@ class PerfbaseSettingsForm extends ConfigFormBase {
       ->set('proxy', $this->stringValue($form_state->getValue('proxy')))
       ->set('flags', $this->intValue($form_state->getValue('flags')))
       ->set('sample_rate', $this->floatValue($form_state->getValue('sample_rate')))
+      ->set('profile_http_status_codes', $this->parseStatusCodes($this->stringValue($form_state->getValue('profile_http_status_codes'))))
       ->set('environment', $this->stringValue($form_state->getValue('environment')))
       ->set('app_version', $this->stringValue($form_state->getValue('app_version')))
       ->set('profile_http', (bool) $form_state->getValue('profile_http'))
+      ->set('exclude_admin_routes', (bool) $form_state->getValue('exclude_admin_routes'))
       ->set('profile_console', (bool) $form_state->getValue('profile_console'))
       ->set('profile_cron', (bool) $form_state->getValue('profile_cron'))
       ->set('profile_queue', (bool) $form_state->getValue('profile_queue'))
@@ -258,6 +278,106 @@ class PerfbaseSettingsForm extends ConfigFormBase {
     });
 
     return array_values($lines);
+  }
+
+  /**
+   * @param array<int, int> $statusCodes
+   */
+  private function formatStatusCodes(array $statusCodes): string {
+    if ($statusCodes === []) {
+      return '';
+    }
+
+    $statusCodes = array_values(array_unique($statusCodes));
+    sort($statusCodes);
+
+    $ranges = [];
+    $rangeStart = $statusCodes[0];
+    $rangeEnd = $statusCodes[0];
+
+    foreach (array_slice($statusCodes, 1) as $statusCode) {
+      if ($statusCode === $rangeEnd + 1) {
+        $rangeEnd = $statusCode;
+        continue;
+      }
+
+      $ranges[] = $rangeStart === $rangeEnd ? (string) $rangeStart : $rangeStart . '-' . $rangeEnd;
+      $rangeStart = $statusCode;
+      $rangeEnd = $statusCode;
+    }
+
+    $ranges[] = $rangeStart === $rangeEnd ? (string) $rangeStart : $rangeStart . '-' . $rangeEnd;
+
+    return implode(', ', $ranges);
+  }
+
+  /**
+   * @return array<int, int>
+   */
+  private function parseStatusCodes(string $value): array {
+    $tokens = preg_split('/[\s,]+/', trim($value)) ?: [];
+    $statusCodes = [];
+
+    foreach ($tokens as $token) {
+      if ($token === '') {
+        continue;
+      }
+
+      if (preg_match('/^\d{3}$/', $token) === 1) {
+        $statusCodes[] = (int) $token;
+        continue;
+      }
+
+      if (preg_match('/^(\d{3})-(\d{3})$/', $token, $matches) === 1) {
+        $rangeStart = (int) $matches[1];
+        $rangeEnd = (int) $matches[2];
+        if ($rangeStart > $rangeEnd) {
+          continue;
+        }
+
+        foreach (range($rangeStart, $rangeEnd) as $statusCode) {
+          $statusCodes[] = $statusCode;
+        }
+      }
+    }
+
+    $statusCodes = array_values(array_filter(array_unique($statusCodes), static function (int $statusCode): bool {
+        return $statusCode >= 100 && $statusCode <= 599;
+    }));
+    sort($statusCodes);
+
+    return $statusCodes;
+  }
+
+  private function validateStatusCodes(FormStateInterface $form_state, string $fieldName, string $value): void {
+    $tokens = preg_split('/[\s,]+/', trim($value)) ?: [];
+
+    foreach ($tokens as $token) {
+      if ($token === '') {
+        continue;
+      }
+
+      if (preg_match('/^\d{3}$/', $token) === 1) {
+        $statusCode = (int) $token;
+        if ($statusCode >= 100 && $statusCode <= 599) {
+          continue;
+        }
+      }
+
+      if (preg_match('/^(\d{3})-(\d{3})$/', $token, $matches) === 1) {
+        $rangeStart = (int) $matches[1];
+        $rangeEnd = (int) $matches[2];
+        if ($rangeStart >= 100 && $rangeEnd <= 599 && $rangeStart <= $rangeEnd) {
+          continue;
+        }
+      }
+
+      $form_state->setErrorByName(
+        $fieldName,
+        $this->t('HTTP status codes must be comma-separated or newline-separated 3-digit codes or ranges such as 200-299 or 500-599.')
+      );
+      return;
+    }
   }
 
   private function validateRegexFilters(FormStateInterface $form_state, string $fieldName, string $value, string $label): void {

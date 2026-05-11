@@ -92,6 +92,7 @@ Recommended starting values:
 
 - `sample_rate: 0.1`
 - `profile_http: true`
+- `exclude_admin_routes: true`
 - `profile_console: false`
 - `profile_cron: true`
 - `profile_queue: true`
@@ -108,6 +109,8 @@ $settings['perfbase'] = [
   'api_key' => 'pb_live_xxxxx',
   'api_url' => 'https://ingress.perfbase.cloud',
   'sample_rate' => 0.10,
+  'exclude_admin_routes' => TRUE,
+  'profile_http_status_codes' => [...range(200, 299), ...range(500, 599)],
   'profile_http' => TRUE,
   'profile_console' => FALSE,
   'profile_cron' => TRUE,
@@ -130,6 +133,8 @@ $settings['perfbase'] = [
 | `proxy` | string | `''` | Optional outbound proxy URL |
 | `flags` | int | `8145` | Passed through to the shared SDK as Perfbase feature flags |
 | `sample_rate` | float | `0.1` | Value from `0.0` to `1.0` |
+| `exclude_admin_routes` | bool | `true` | Skip profiling routes marked with Drupal admin-route metadata |
+| `profile_http_status_codes` | int[] | `200-299, 500-599` | Only HTTP responses with these status codes are submitted; add `404` if you want to keep not-found traces |
 | `profile_http` | bool | `true` | Enables HTTP request profiling |
 | `profile_console` | bool | `false` | Enables console / Drush profiling |
 | `profile_cron` | bool | `true` | Enables cron profiling |
@@ -139,7 +144,7 @@ $settings['perfbase'] = [
 | `include` | map | `*` per context | Include filters for `http`, `console`, `cron`, and `queue` |
 | `exclude` | map | empty per context | Exclude filters for `http`, `console`, `cron`, and `queue` |
 
-Default values are defined in [`config/install/perfbase.settings.yml`](./config/install/perfbase.settings.yml).
+Persisted defaults are defined in [`config/install/perfbase.settings.yml`](./config/install/perfbase.settings.yml), and runtime fallbacks are resolved in [`src/Config/ConfigResolver.php`](./src/Config/ConfigResolver.php).
 
 ## Filtering
 
@@ -255,6 +260,10 @@ HTTP requests also attach:
 - `user_agent`
 - `user_id` when available
 - `drupal.route_name` when available
+
+By default, HTTP profiling also skips routes marked as Drupal admin routes. You can disable that with `exclude_admin_routes: false` if you want admin traffic included.
+
+By default, only responses in the configured `profile_http_status_codes` allowlist are submitted. The runtime default is `200-299` plus `500-599`, so 404s are dropped unless you add them explicitly.
 
 Naming logic is implemented in [`src/Support/SpanNaming.php`](./src/Support/SpanNaming.php).
 

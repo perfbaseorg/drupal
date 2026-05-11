@@ -41,7 +41,7 @@ class SpanNamingTest extends TestCase {
     $request->attributes->set('_route_object', $routeObject);
 
     $this->assertSame('GET /node/{node}', SpanNaming::actionForHttp($request));
-    $this->assertSame('http.GET./node/{node}', SpanNaming::forHttp($request));
+    $this->assertSame('http', SpanNaming::forHttp($request));
     $this->assertSame('https://example.test/node/42', SpanNaming::httpUrl($request));
   }
 

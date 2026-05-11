@@ -24,6 +24,7 @@ class HttpLifecycleDeepTest extends TestCase {
       'enabled' => TRUE,
       'api_key' => 'token',
       'sample_rate' => 1.0,
+      'exclude_admin_routes' => TRUE,
       'profile_http' => TRUE,
       'include' => ['http' => ['*']],
       'exclude' => ['http' => []],
@@ -152,6 +153,58 @@ class HttpLifecycleDeepTest extends TestCase {
     };
 
     $this->assertFalse($unavailableLifecycle->shouldProfilePublic());
+  }
+
+  /**
+   *
+   */
+  public function testShouldProfileRejectsAdminRoutesByDefault(): void {
+    $request = $this->makeRequest();
+    $request->attributes->set('_admin_route', TRUE);
+
+    $lifecycle = new class(
+            $request,
+            new FakePerfbaseFactory(new TestPerfbase()),
+            $this->resolver(),
+            new ErrorHandler()
+        ) extends HttpRequestLifecycle {
+
+      /**
+       *
+       */
+      public function shouldProfilePublic(): bool {
+        return $this->shouldProfile();
+      }
+
+    };
+
+    $this->assertFalse($lifecycle->shouldProfilePublic());
+  }
+
+  /**
+   *
+   */
+  public function testShouldProfileAllowsAdminRoutesWhenExclusionDisabled(): void {
+    $request = $this->makeRequest();
+    $request->attributes->set('_admin_route', TRUE);
+
+    $lifecycle = new class(
+            $request,
+            new FakePerfbaseFactory(new TestPerfbase()),
+            $this->resolver(['exclude_admin_routes' => FALSE]),
+            new ErrorHandler()
+        ) extends HttpRequestLifecycle {
+
+      /**
+       *
+       */
+      public function shouldProfilePublic(): bool {
+        return $this->shouldProfile();
+      }
+
+    };
+
+    $this->assertTrue($lifecycle->shouldProfilePublic());
   }
 
 }

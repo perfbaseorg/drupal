@@ -13,7 +13,7 @@ class SpanNaming {
    *
    */
   public static function forHttp(Request $request): string {
-    return 'http.' . strtoupper($request->getMethod()) . '.' . self::resolveHttpIdentifier($request);
+    return 'http';
   }
 
   /**
@@ -58,21 +58,21 @@ class SpanNaming {
    *
    */
   public static function forConsole(string $commandName): string {
-    return 'console.' . $commandName;
+    return 'artisan';
   }
 
   /**
    *
    */
   public static function forCron(string $taskName = 'cron.run'): string {
-    return strpos($taskName, 'cron.') === 0 ? $taskName : 'cron.' . $taskName;
+    return 'cron';
   }
 
   /**
    *
    */
   public static function forQueue(string $pluginId): string {
-    return 'queue.' . $pluginId;
+    return 'queue';
   }
 
   /**

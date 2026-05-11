@@ -28,6 +28,7 @@ class LifecycleTest extends TestCase {
       'enabled' => TRUE,
       'api_key' => 'token',
       'sample_rate' => 1.0,
+      'profile_http_status_codes' => array_merge(range(200, 299), range(500, 599)),
       'profile_console' => TRUE,
       'profile_http' => TRUE,
       'profile_cron' => TRUE,
@@ -99,11 +100,62 @@ class LifecycleTest extends TestCase {
     $lifecycle->setResponse(new Response('', 204));
     $lifecycle->stopProfiling();
 
-    $this->assertSame(['http.GET./admin/reports'], $perfbase->started);
-    $this->assertSame(['http.GET./admin/reports'], $perfbase->stopped);
+    $this->assertSame(['http'], $perfbase->started);
+    $this->assertSame(['http'], $perfbase->stopped);
     $this->assertSame('GET /admin/reports', $perfbase->attributes['action']);
     $this->assertSame('204', $perfbase->attributes['http_status_code']);
     $this->assertSame('test', $perfbase->attributes['environment']);
+    $this->assertSame(1, $perfbase->submitCalls);
+    $this->assertSame(0, $perfbase->resetCalls);
+  }
+
+  /**
+   *
+   */
+  public function testHttpLifecycleSkipsSubmittingForDisallowedStatusCodeByDefault(): void {
+    $perfbase = new TestPerfbase();
+    $request = $this->makeRequest('GET', '/missing');
+    $lifecycle = new HttpRequestLifecycle(
+          $request,
+          new FakePerfbaseFactory($perfbase),
+          $this->resolver(),
+          new ErrorHandler()
+      );
+
+    $lifecycle->startProfiling();
+    $lifecycle->setResponse(new Response('', 404));
+    $lifecycle->stopProfiling();
+
+    $this->assertSame(['http'], $perfbase->started);
+    $this->assertSame(['http'], $perfbase->stopped);
+    $this->assertSame('404', $perfbase->attributes['http_status_code']);
+    $this->assertSame(0, $perfbase->submitCalls);
+    $this->assertSame(1, $perfbase->resetCalls);
+  }
+
+  /**
+   *
+   */
+  public function testHttpLifecycleSubmitsWhenCustomStatusCodeIsAllowed(): void {
+    $perfbase = new TestPerfbase();
+    $request = $this->makeRequest('GET', '/missing');
+    $resolver = new ConfigResolver(new ArrayConfigFactory(), array_replace_recursive(
+      $this->configOverrides(),
+      ['profile_http_status_codes' => [200, 404]]
+    ));
+    $lifecycle = new HttpRequestLifecycle(
+          $request,
+          new FakePerfbaseFactory($perfbase),
+          $resolver,
+          new ErrorHandler()
+      );
+
+    $lifecycle->startProfiling();
+    $lifecycle->setResponse(new Response('', 404));
+    $lifecycle->stopProfiling();
+
+    $this->assertSame(1, $perfbase->submitCalls);
+    $this->assertSame(0, $perfbase->resetCalls);
   }
 
   /**
