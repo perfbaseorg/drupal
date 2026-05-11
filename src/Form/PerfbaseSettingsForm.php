@@ -149,7 +149,7 @@ class PerfbaseSettingsForm extends ConfigFormBase {
       '#type' => 'checkbox',
       '#title' => $this->t('Exclude Drupal admin routes'),
       '#default_value' => !empty($config['exclude_admin_routes']),
-      '#description' => $this->t('Skip profiling requests for routes marked with Drupal\'s admin-route metadata.'),
+      '#description' => $this->t("Skip profiling requests for routes marked with Drupal's admin-route metadata."),
     ];
     $form['profile_console'] = [
       '#type' => 'checkbox',

@@ -6,9 +6,6 @@ on:
       - main
   pull_request:
 
-env:
-  PERFBASE_EXTENSION_VERSION: 7e62832f0a2fd364d92ca0b6eb041a4d3c103e2b
-
 jobs:
   php-tests:
     name: Drupal CI on PHP ${{ matrix.php }} / Drupal ${{ matrix.drupal }}
@@ -34,28 +31,8 @@ jobs:
           coverage: xdebug
           tools: composer:v2
 
-      - name: Install pinned Perfbase extension
-        run: |
-          set -euo pipefail
-
-          PHP_VERSION="${{ matrix.php }}"
-          PERFBASE_FILE="perfbase-${PHP_VERSION}-linux-amd64-gnu-release.so"
-          PERFBASE_BASE_URL="https://cdn.perfbase.com/extension/${PERFBASE_EXTENSION_VERSION}"
-          PERFBASE_TMP_DIR="$(mktemp -d)"
-          PERFBASE_BINARY_PATH="${PERFBASE_TMP_DIR}/perfbase.so"
-          PERFBASE_CHECKSUM_PATH="${PERFBASE_TMP_DIR}/perfbase.so.sha256"
-          PERFBASE_EXTENSION_DIR="$(php-config --extension-dir)"
-          PERFBASE_INI_DIR="$(php --ini | awk -F': ' '/Scan for additional \\.ini files in:/ {print $2}')"
-
-          curl -fsSLo "${PERFBASE_BINARY_PATH}" "${PERFBASE_BASE_URL}/${PERFBASE_FILE}"
-          curl -fsSLo "${PERFBASE_CHECKSUM_PATH}" "${PERFBASE_BASE_URL}/${PERFBASE_FILE}.sha256sum.txt"
-
-          echo "$(cat "${PERFBASE_CHECKSUM_PATH}")  ${PERFBASE_BINARY_PATH}" | sha256sum -c -
-
-          sudo install -m 0644 "${PERFBASE_BINARY_PATH}" "${PERFBASE_EXTENSION_DIR}/perfbase.so"
-          echo "extension=perfbase.so" | sudo tee "${PERFBASE_INI_DIR}/99-perfbase.ini" >/dev/null
-
-          php --ri perfbase
+      - name: Install Perfbase extension
+        run: bash -c "$(curl -fsSL https://cdn.perfbase.com/install.sh)"
 
       - name: Resolve Drupal version
         run: composer require drupal/core:${{ matrix.drupal }} --no-update

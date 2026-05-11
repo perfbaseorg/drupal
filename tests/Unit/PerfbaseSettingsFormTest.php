@@ -120,13 +120,13 @@ class PerfbaseSettingsFormTest extends TestCase {
   public function testBuildFormUsesResolvedConfig(): void {
     $configFactory = new ArrayConfigFactory([
       'perfbase.settings' => [
-      'enabled' => TRUE,
-      'api_key' => 'stored-token',
-      'profile_console' => TRUE,
-      'exclude_admin_routes' => FALSE,
-      'profile_http_status_codes' => [200, 404],
-      'include' => [
-        'http' => ['admin/*'],
+        'enabled' => TRUE,
+        'api_key' => 'stored-token',
+        'profile_console' => TRUE,
+        'exclude_admin_routes' => FALSE,
+        'profile_http_status_codes' => [200, 404],
+        'include' => [
+          'http' => ['admin/*'],
           'console' => ['cache:*'],
           'cron' => ['cron.run'],
           'queue' => ['queue.*'],
