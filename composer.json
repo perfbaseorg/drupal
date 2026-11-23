@@ -22,10 +22,10 @@
     }
   ],
   "require": {
-    "php": ">=8.1 <8.6",
+    "php": ">=8.1 <8.7",
     "ext-json": "*",
     "drupal/core": "^10.3 || ^11.0",
-    "perfbase/php-sdk": "^1.0.0"
+    "perfbase/php-sdk": "^1.9"
   },
   "require-dev": {
     "dealerdirect/phpcodesniffer-composer-installer": "^1.1",
@@ -61,7 +61,8 @@
     "sort-packages": true,
     "allow-plugins": {
       "dealerdirect/phpcodesniffer-composer-installer": true,
-      "drupal/core-composer-scaffold": true
+      "drupal/core-composer-scaffold": true,
+      "symfony/runtime": false
     }
   }
 }

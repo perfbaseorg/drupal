@@ -45,13 +45,31 @@ class PerfbaseCronDecorator implements CronInterface {
     $lifecycle->startProfiling();
 
     try {
-      return $this->inner->run();
+      $result = $this->inner->run();
     }
     catch (\Throwable $exception) {
-      $lifecycle->setException($exception->getMessage());
+      $this->finishAfterFailure($lifecycle, $exception);
       throw $exception;
-    } finally {
+    }
+
+    $lifecycle->stopProfiling();
+
+    return $result;
+  }
+
+  /**
+   * Records the failure and finishes the trace without masking the exception.
+   *
+   * The original exception must reach the caller unchanged; a profiling
+   * error (rethrown in debug mode) must never replace it.
+   */
+  private function finishAfterFailure(CronLifecycle $lifecycle, \Throwable $exception): void {
+    try {
+      $lifecycle->setException($exception->getMessage());
       $lifecycle->stopProfiling();
+    }
+    catch (\Throwable $profilingException) {
+      // Ignored: the application's exception takes precedence.
     }
   }
 

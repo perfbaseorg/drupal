@@ -2,6 +2,7 @@
 
 namespace Perfbase\Drupal\EventSubscriber;
 
+use Drupal\Core\Session\AccountInterface;
 use Perfbase\Drupal\Config\ConfigResolver;
 use Perfbase\Drupal\Lifecycle\HttpRequestLifecycle;
 use Perfbase\Drupal\Runtime\ActiveLifecycleRegistry;
@@ -28,16 +29,20 @@ class HttpLifecycleSubscriber implements EventSubscriberInterface {
 
   private ActiveLifecycleRegistry $registry;
 
+  private ?AccountInterface $currentUser;
+
   public function __construct(
     PerfbaseFactoryInterface $factory,
     ConfigResolver $configResolver,
     ErrorHandler $errorHandler,
     ActiveLifecycleRegistry $registry,
+    ?AccountInterface $currentUser = NULL,
   ) {
     $this->factory = $factory;
     $this->configResolver = $configResolver;
     $this->errorHandler = $errorHandler;
     $this->registry = $registry;
+    $this->currentUser = $currentUser;
   }
 
   /**
@@ -64,7 +69,8 @@ class HttpLifecycleSubscriber implements EventSubscriberInterface {
           $event->getRequest(),
           $this->factory,
           $this->configResolver,
-          $this->errorHandler
+          $this->errorHandler,
+          $this->currentUser
       );
 
     $this->registry->put(self::KEY, $lifecycle);

@@ -11,6 +11,7 @@ use Perfbase\Drupal\Config\ConfigResolver;
 use Perfbase\Drupal\Form\PerfbaseSettingsForm;
 use Perfbase\Drupal\Tests\Bootstrap\ArrayConfigFactory;
 use Perfbase\Drupal\Tests\Bootstrap\TestFormState;
+use Perfbase\SDK\FeatureFlags;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -199,6 +200,7 @@ class PerfbaseSettingsFormTest extends TestCase {
     $this->assertSame('new-token', $saved->get('api_key'));
     $this->assertSame('https://receiver.example.test', $saved->get('api_url'));
     $this->assertSame(15, $saved->get('timeout'));
+    $this->assertSame(99, $saved->get('flags'));
     $this->assertSame(0.4, $saved->get('sample_rate'));
     $this->assertFalse($saved->get('exclude_admin_routes'));
     $this->assertSame([200, 201, 202, 203, 204, 404, 422], $saved->get('profile_http_status_codes'));
@@ -257,7 +259,29 @@ class PerfbaseSettingsFormTest extends TestCase {
   /**
    *
    */
-  public function testValidateFormRejectsNegativeFlags(): void {
+  public function testFlagsFieldOffersOnlyFlagsTheExtensionHonours(): void {
+    $configFactory = new ArrayConfigFactory();
+    $form = new PerfbaseSettingsForm(
+      new ConfigResolver($configFactory, ['flags' => FeatureFlags::TrackPdo | FeatureFlags::TrackHttp | FeatureFlags::TrackSessions]),
+      $configFactory,
+      $this->createMock(TypedConfigManagerInterface::class)
+    );
+
+    $built = $form->buildForm([], new TestFormState([]));
+    $options = array_keys($built['flags']['#options']);
+
+    $this->assertSame('checkboxes', $built['flags']['#type']);
+    $this->assertCount(18, $options);
+    $this->assertSame(0, array_reduce($options, static fn (int $carry, int $flag): int => $carry | $flag, 0) & FeatureFlags::DeprecatedFlagsMask);
+    $this->assertContains(FeatureFlags::TrackStreams, $options);
+    $this->assertSame([FeatureFlags::TrackPdo, FeatureFlags::TrackHttp], array_values(array_intersect($options, $built['flags']['#default_value'])));
+    $this->assertNotContains(FeatureFlags::TrackSessions, $built['flags']['#default_value']);
+  }
+
+  /**
+   *
+   */
+  public function testSubmitFormCombinesCheckedFlags(): void {
     $configFactory = new ArrayConfigFactory();
     $form = new PerfbaseSettingsForm(
       new ConfigResolver($configFactory, []),
@@ -266,15 +290,17 @@ class PerfbaseSettingsFormTest extends TestCase {
     );
 
     $formState = new TestFormState([
-      'timeout' => 10,
-      'flags' => -1,
-      'sample_rate' => 0.1,
+      'flags' => [
+        FeatureFlags::TrackPdo => FeatureFlags::TrackPdo,
+        FeatureFlags::TrackCaches => FeatureFlags::TrackCaches,
+        FeatureFlags::TrackCpuTime => 0,
+        1 << 30 => 1 << 30,
+      ],
     ]);
     $builtForm = [];
+    $form->submitForm($builtForm, $formState);
 
-    $form->validateForm($builtForm, $formState);
-
-    $this->assertArrayHasKey('flags', $formState->getErrors());
+    $this->assertSame(FeatureFlags::TrackPdo | FeatureFlags::TrackCaches, $configFactory->getEditable('perfbase.settings')->get('flags'));
   }
 
   /**

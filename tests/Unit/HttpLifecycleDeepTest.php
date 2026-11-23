@@ -8,8 +8,10 @@ use Perfbase\Drupal\Support\ErrorHandler;
 use Perfbase\Drupal\Tests\Bootstrap\ArrayConfigFactory;
 use Perfbase\Drupal\Tests\Bootstrap\FakePerfbaseFactory;
 use Perfbase\Drupal\Tests\Bootstrap\TestPerfbase;
+use Drupal\Core\Session\UserSession;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Route;
 
 /**
  *
@@ -49,16 +51,6 @@ class HttpLifecycleDeepTest extends TestCase {
           ]
       );
     $request->attributes->set('_route', 'entity.node.canonical');
-    $request->attributes->set('_account', new class {
-
-        /**
-         *
-         */
-      public function id(): int {
-              return 42;
-      }
-
-    });
 
     return $request;
   }
@@ -75,7 +67,8 @@ class HttpLifecycleDeepTest extends TestCase {
             $this->makeRequest(),
             new FakePerfbaseFactory($perfbase),
             $this->resolver(),
-            new ErrorHandler()
+            new ErrorHandler(),
+            new UserSession(['uid' => 42])
         ) extends HttpRequestLifecycle {
 
       /**
@@ -160,7 +153,7 @@ class HttpLifecycleDeepTest extends TestCase {
    */
   public function testShouldProfileRejectsAdminRoutesByDefault(): void {
     $request = $this->makeRequest();
-    $request->attributes->set('_admin_route', TRUE);
+    $request->attributes->set('_route_object', new Route('/admin/content', [], [], ['_admin_route' => TRUE]));
 
     $lifecycle = new class(
             $request,
@@ -186,7 +179,7 @@ class HttpLifecycleDeepTest extends TestCase {
    */
   public function testShouldProfileAllowsAdminRoutesWhenExclusionDisabled(): void {
     $request = $this->makeRequest();
-    $request->attributes->set('_admin_route', TRUE);
+    $request->attributes->set('_route_object', new Route('/admin/content', [], [], ['_admin_route' => TRUE]));
 
     $lifecycle = new class(
             $request,

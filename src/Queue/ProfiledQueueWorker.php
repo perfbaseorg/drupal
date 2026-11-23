@@ -53,11 +53,11 @@ class ProfiledQueueWorker implements QueueWorkerInterface {
       $this->inner->processItem($data);
     }
     catch (\Throwable $exception) {
-      $lifecycle->setException($exception->getMessage());
+      $this->finishAfterFailure($lifecycle, $exception);
       throw $exception;
-    } finally {
-      $lifecycle->stopProfiling();
     }
+
+    $lifecycle->stopProfiling();
   }
 
   /**
@@ -100,6 +100,24 @@ class ProfiledQueueWorker implements QueueWorkerInterface {
    */
   public function __call(string $name, array $arguments) {
     return $this->inner->{$name}(...$arguments);
+  }
+
+  /**
+   * Records the failure and finishes the trace without masking the exception.
+   *
+   * The original exception must reach the caller unchanged: Drupal's queue
+   * runner relies on SuspendQueueException, RequeueException and
+   * DelayedRequeueException. A profiling error (rethrown in debug mode) must
+   * never replace it.
+   */
+  private function finishAfterFailure(QueueItemLifecycle $lifecycle, \Throwable $exception): void {
+    try {
+      $lifecycle->setException($exception->getMessage());
+      $lifecycle->stopProfiling();
+    }
+    catch (\Throwable $profilingException) {
+      // Ignored: the application's exception takes precedence.
+    }
   }
 
 }

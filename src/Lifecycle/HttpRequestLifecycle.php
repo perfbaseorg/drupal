@@ -2,6 +2,7 @@
 
 namespace Perfbase\Drupal\Lifecycle;
 
+use Drupal\Core\Session\AccountInterface;
 use Perfbase\Drupal\Config\ConfigResolver;
 use Perfbase\Drupal\Runtime\PerfbaseFactoryInterface;
 use Perfbase\Drupal\Support\ErrorHandler;
@@ -10,12 +11,19 @@ use Perfbase\Drupal\Support\SpanNaming;
 use Perfbase\SDK\Utils\EnvironmentUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Route;
 
 /**
+ * Profiles a main HTTP request.
  *
+ * The trace starts on kernel.request before routing has run, so route-based
+ * decisions (admin-route exclusion, include filters naming routes) and
+ * route-based attributes are evaluated again when the request terminates.
  */
 class HttpRequestLifecycle extends AbstractDrupalProfiler {
   private Request $request;
+
+  private ?AccountInterface $currentUser;
 
   private ?int $responseStatusCode = NULL;
 
@@ -24,8 +32,10 @@ class HttpRequestLifecycle extends AbstractDrupalProfiler {
     PerfbaseFactoryInterface $factory,
     ConfigResolver $configResolver,
     ErrorHandler $errorHandler,
+    ?AccountInterface $currentUser = NULL,
   ) {
     $this->request = $request;
+    $this->currentUser = $currentUser;
 
     parent::__construct(
           SpanNaming::forHttp($request),
@@ -44,7 +54,11 @@ class HttpRequestLifecycle extends AbstractDrupalProfiler {
   }
 
   /**
+   * Start-time checks.
    *
+   * Routing has not run yet, so include filters (which may name routes) are
+   * not evaluated here; they are applied before submission. Exclusions that
+   * already match the path can safely skip the request early.
    */
   protected function shouldProfile(): bool {
     if (!$this->configResolver->isEnabled($this->config)) {
@@ -59,12 +73,9 @@ class HttpRequestLifecycle extends AbstractDrupalProfiler {
       return FALSE;
     }
 
-    return FilterMatcher::passesFilters(
-          SpanNaming::httpFilterComponents($this->request),
-          is_array($this->config['include']) ? $this->config['include'] : [],
-          is_array($this->config['exclude']) ? $this->config['exclude'] : [],
-          'http'
-      );
+    $excludes = $this->config['exclude']['http'];
+
+    return $excludes === [] || !FilterMatcher::matches(SpanNaming::httpFilterComponents($this->request), $excludes);
   }
 
   /**
@@ -75,7 +86,6 @@ class HttpRequestLifecycle extends AbstractDrupalProfiler {
 
     $this->setAttributes([
       'source' => 'http',
-      'action' => SpanNaming::actionForHttp($this->request),
       'environment' => $this->getEnvironment(),
       'app_version' => $this->getAppVersion(),
       'http_method' => strtoupper($this->request->getMethod()),
@@ -84,47 +94,89 @@ class HttpRequestLifecycle extends AbstractDrupalProfiler {
       'user_agent' => EnvironmentUtils::getUserUserAgent() ?: '',
     ]);
 
-    $routeName = $this->request->attributes->get('_route');
-    if (is_string($routeName) && $routeName !== '') {
-      $this->setAttribute('drupal.route_name', $routeName);
-    }
+    $this->setRouteAttributes();
+  }
 
-    $user = $this->request->attributes->get('_account');
-    if (is_object($user) && method_exists($user, 'id')) {
-      $this->setAttribute('user_id', (string) $user->id());
-    }
+  /**
+   * Route and user details are only known after routing and authentication.
+   */
+  protected function beforeStop(): void {
+    $this->setRouteAttributes();
   }
 
   /**
    *
    */
   protected function shouldSubmitTrace(): bool {
-    if ($this->responseStatusCode === NULL) {
-      return TRUE;
+    if ($this->responseStatusCode !== NULL
+      && !in_array($this->responseStatusCode, $this->config['profile_http_status_codes'], TRUE)) {
+      return FALSE;
     }
 
-    return in_array($this->responseStatusCode, $this->config['profile_http_status_codes'], TRUE);
+    if (!empty($this->config['exclude_admin_routes']) && $this->isAdminRoute()) {
+      return FALSE;
+    }
+
+    return FilterMatcher::passesFilters(
+      SpanNaming::httpFilterComponents($this->request),
+      $this->config['include'],
+      $this->config['exclude'],
+      'http'
+    );
   }
 
   /**
    *
    */
+  private function setRouteAttributes(): void {
+    $this->setAttribute('action', SpanNaming::actionForHttp($this->request));
+
+    $routeName = $this->request->attributes->get('_route');
+    if (is_string($routeName) && $routeName !== '') {
+      $this->setAttribute('drupal.route_name', $routeName);
+    }
+
+    $userId = $this->resolveUserId();
+    if ($userId !== NULL) {
+      $this->setAttribute('user_id', $userId);
+    }
+  }
+
+  /**
+   *
+   */
+  private function resolveUserId(): ?string {
+    if ($this->currentUser === NULL) {
+      return NULL;
+    }
+
+    try {
+      if (!$this->currentUser->isAuthenticated()) {
+        return NULL;
+      }
+
+      $id = $this->currentUser->id();
+    }
+    catch (\Throwable $exception) {
+      return NULL;
+    }
+
+    return is_int($id) || is_string($id) ? (string) $id : NULL;
+  }
+
+  /**
+   * Whether the matched route is an administrative route.
+   *
+   * Drupal stores this as the `_admin_route` option on the route object (set
+   * for /admin paths and entity forms), not as a request attribute.
+   */
   private function isAdminRoute(): bool {
-    $adminRoute = $this->request->attributes->get('_admin_route');
-
-    if (is_bool($adminRoute)) {
-      return $adminRoute;
+    $routeObject = $this->request->attributes->get('_route_object');
+    if ($routeObject instanceof Route) {
+      return (bool) $routeObject->getOption('_admin_route');
     }
 
-    if (is_int($adminRoute) || is_float($adminRoute)) {
-      return $adminRoute !== 0;
-    }
-
-    if (!is_string($adminRoute)) {
-      return FALSE;
-    }
-
-    return in_array(strtolower(trim($adminRoute)), ['1', 'true', 'yes', 'on'], TRUE);
+    return FALSE;
   }
 
 }

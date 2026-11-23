@@ -24,9 +24,9 @@ This module is a thin adapter over [`perfbase/php-sdk`](https://packagist.org/pa
 This module currently profiles:
 
 - HTTP requests
-- Drush and Symfony console commands
 - Drupal cron runs
 - Core Queue API worker execution
+- Symfony console commands dispatched through Drupal's event dispatcher (see [Console](#console) for the Drush caveat)
 
 This module does not currently add dedicated support for:
 
@@ -37,7 +37,7 @@ This module does not currently add dedicated support for:
 
 ## Requirements
 
-- PHP `>=8.1 <8.6`
+- PHP `>=8.1 <8.7` (Drupal 11 itself requires PHP 8.3+)
 - Drupal `^10.3 || ^11.0`
 - Composer
 - Perfbase PHP extension installed and enabled
@@ -129,11 +129,11 @@ $settings['perfbase'] = [
 | `log_errors` | bool | `true` | Logs profiler/runtime failures when not in debug mode |
 | `api_key` | string | `''` | Required for submission |
 | `api_url` | string | `https://ingress.perfbase.cloud` | Override for self-hosted or non-default receiver endpoints |
-| `timeout` | int | `10` | Submission timeout in seconds |
-| `proxy` | string | `''` | Optional outbound proxy URL |
-| `flags` | int | `8145` | Passed through to the shared SDK as Perfbase feature flags |
+| `timeout` | int | `10` | Submission timeout in seconds; invalid or non-positive values fall back to `10` |
+| `proxy` | string | `''` | Optional outbound proxy URL (`http`, `https`, `socks5`, `socks5h`) |
+| `flags` | int | `FeatureFlags::DefaultFlags` (`16775265`) | Perfbase feature flags bitmask; see [Feature Flags](#feature-flags) |
 | `sample_rate` | float | `0.1` | Value from `0.0` to `1.0` |
-| `exclude_admin_routes` | bool | `true` | Skip profiling routes marked with Drupal admin-route metadata |
+| `exclude_admin_routes` | bool | `true` | Drop traces for routes with Drupal's `_admin_route` option (`/admin/*` paths and entity edit forms) |
 | `profile_http_status_codes` | int[] | `200-299, 500-599` | Only HTTP responses with these status codes are submitted; add `404` if you want to keep not-found traces |
 | `profile_http` | bool | `true` | Enables HTTP request profiling |
 | `profile_console` | bool | `false` | Enables console / Drush profiling |
@@ -145,6 +145,27 @@ $settings['perfbase'] = [
 | `exclude` | map | empty per context | Exclude filters for `http`, `console`, `cron`, and `queue` |
 
 Persisted defaults are defined in [`config/install/perfbase.settings.yml`](./config/install/perfbase.settings.yml), and runtime fallbacks are resolved in [`src/Config/ConfigResolver.php`](./src/Config/ConfigResolver.php).
+
+Values from `settings.php` may be strings (for example read from environment variables): `timeout` and `flags` accept integer strings, and an empty `api_url` or `proxy` falls back to the default / no proxy.
+
+### Feature Flags
+
+`flags` is passed to the SDK and the Perfbase extension. The admin form shows one checkbox per flag. The default is the SDK's `FeatureFlags::DefaultFlags`: every feature except per-function CPU time and memory allocation tracking.
+
+| Flag | Notes |
+|---|---|
+| `UsePreciseClock` | Opt-in. High-resolution wall timing on hosts without a fast default clock |
+| `TrackCpuTime` | Opt-in. Per-function CPU time (adds a syscall per call) |
+| `TrackMemoryAllocation` | Per-function memory allocation |
+| `TrackExceptions`, `TrackErrors` | Exception throws and PHP errors/warnings |
+| `TrackMagicMethods` | Magic method call counts |
+| `TrackFileCompilation`, `TrackOpcache` | `include`/`require` compilation and OPcache statistics |
+| `TrackPdo`, `TrackMongodb`, `TrackElasticsearch` | Database and search queries |
+| `TrackCaches` | Redis and Memcached |
+| `TrackHttp` | Outbound HTTP (cURL, Guzzle) |
+| `TrackMail`, `TrackFileOperations`, `TrackStreams`, `TrackProc`, `TrackProcessList` | Mail, file I/O, stream errors (PHP 8.6+), process execution and a process-list snapshot |
+
+A mask of `0`, or one containing only the opt-in flags, means "every feature except the opt-in flags" plus any opt-in flags set. Any mask containing a regular flag enables exactly those features. Sites still on the old shipped default (`8145`) are moved to the current default by the `perfbase_post_update_refresh_default_flags` post-update (`drush updatedb`).
 
 ## Filtering
 
@@ -194,6 +215,8 @@ HTTP profiling is wired through Symfony kernel events:
 - `kernel.exception`
 - `kernel.terminate`
 
+The trace starts on `kernel.request` (priority 1000), before routing. Route-based decisions are applied when the request terminates: the admin-route exclusion, include filters (which may name routes), and the status-code allowlist all decide whether the trace is submitted or discarded. Exclude filters that already match the request path skip profiling up front.
+
 Implementation:
 
 - [`src/EventSubscriber/HttpLifecycleSubscriber.php`](./src/EventSubscriber/HttpLifecycleSubscriber.php)
@@ -201,11 +224,13 @@ Implementation:
 
 ### Console
 
-Console and Drush command profiling is wired through Symfony console events:
+Console command profiling subscribes to Symfony console events on Drupal's event dispatcher:
 
 - `console.command`
 - `console.error`
 - `console.terminate`
+
+Drush dispatches console events through its own event dispatcher, not Drupal's, so Drush commands are not traced as console commands even with `profile_console: true`. Cron and queue work started from Drush (`drush cron`, `drush queue:run`) is still traced by the cron and queue integrations.
 
 Implementation:
 
@@ -231,16 +256,22 @@ Implementation:
 - [`src/Queue/ProfiledQueueWorker.php`](./src/Queue/ProfiledQueueWorker.php)
 - [`src/Lifecycle/QueueItemLifecycle.php`](./src/Lifecycle/QueueItemLifecycle.php)
 
+Queue item exceptions (including `SuspendQueueException` and `RequeueException`) are rethrown unchanged, even in debug mode.
+
+### Nested Contexts
+
+Drupal nests these contexts: automated cron runs during an HTTP request's `kernel.terminate`, and cron processes queue items. Only the outermost context traces; nested work is recorded as part of its trace. For example, queue items processed by `drush cron` are part of the cron trace, while `drush queue:run` produces one trace per queue item.
+
 ## Naming and Attributes
 
-The module keeps span names and `action` values low-cardinality:
+The module keeps span names and `action` values low-cardinality. Span names are fixed by lifecycle (`http`, `cli`, `cron`, and `queue`; earlier releases named the console span `artisan`), while the `action` attribute carries the route, command, cron task, or queue worker identity:
 
-- HTTP uses route-based or normalized request naming
-- console uses the command name
-- cron uses stable cron action naming
-- queue uses the queue worker plugin ID
+- HTTP action is `METHOD route-path` (for example `GET /node/{node}`), falling back to the route name or a normalized path with numeric and UUID segments replaced
+- console action uses the command name
+- cron action is `cron.run`
+- queue action uses the queue worker plugin ID
 
-`http_url` is recorded without query strings.
+`http_url` is the full request URL including the query string, passed through the SDK's `UrlSanitizer`: values of credential-looking parameters (`token`, `password`, `api_key`, `signature`, `nonce`, session IDs, `email`, and similar) are replaced with `REDACTED`, and user info and fragments are dropped. The hash in one-time login links (`/user/reset/{uid}/{timestamp}/{hash}`) is also redacted. `action` never contains the query string.
 
 Common attributes include:
 
@@ -258,10 +289,12 @@ HTTP requests also attach:
 - `http_status_code`
 - `user_ip`
 - `user_agent`
-- `user_id` when available
+- `user_id` for authenticated users (from Drupal's `current_user`)
 - `drupal.route_name` when available
 
-By default, HTTP profiling also skips routes marked as Drupal admin routes. You can disable that with `exclude_admin_routes: false` if you want admin traffic included.
+Queue traces also attach `queue` (the worker plugin ID); console traces attach `exit_code` and `drupal.command`. Any trace whose work threw attaches `exception` (the message).
+
+By default, traces for Drupal admin routes are discarded. You can disable that with `exclude_admin_routes: false` if you want admin traffic included.
 
 By default, only responses in the configured `profile_http_status_codes` allowlist are submitted. The runtime default is `200-299` plus `500-599`, so 404s are dropped unless you add them explicitly.
 
@@ -269,7 +302,8 @@ Naming logic is implemented in [`src/Support/SpanNaming.php`](./src/Support/Span
 
 ## Runtime Behavior
 
-- The module is fail-open in production mode.
+- The module is fail-open in production mode: profiling and submission errors (including `PerfbaseException` from `submitTrace()`) are caught and never change the response or the application's exception.
+- After a failed or rejected submission the trace data is discarded, so it cannot leak into the next trace of a long-running process.
 - Profiling errors are logged when `log_errors` is enabled.
 - Debug mode rethrows exceptions so integration issues are visible during development.
 - Submission occurs through the shared SDK and uses the installed Perfbase PHP extension.
@@ -295,14 +329,7 @@ Current package validation includes:
 - PHPUnit
 - PHPStan level 9 with Drupal-aware analysis
 - PHPCS with Drupal coding standards
-- GitHub Actions coverage for one representative PHP version per supported Drupal line:
-  - Drupal `10.3` on PHP `8.1`
-  - Drupal `11.x` on PHP `8.3`
-
-Recent local coverage:
-
-- Lines: `89.04%`
-- Methods: `73.74%`
+- GitHub Actions on Drupal `10.x` with PHP `8.1`, and Drupal `11.x` with PHP `8.3`, `8.5` and `8.6`
 
 The current suite focuses on unit coverage plus fixture-backed wiring checks. It is not yet a full booted-Drupal kernel test suite.
 

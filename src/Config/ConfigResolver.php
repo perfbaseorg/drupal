@@ -41,6 +41,19 @@ use Perfbase\SDK\FeatureFlags;
  */
 class ConfigResolver {
   /**
+   * The `flags` value shipped in config/install before 1.3.0.
+   *
+   * It predates the extension's current flag set: it sets reserved bits that
+   * never had any effect and leaves out HTTP, cache, mail, file and process
+   * tracking. Sites that never changed it are moved to the SDK defaults.
+   */
+  public const LEGACY_DEFAULT_FLAGS = 8145;
+
+  private const DEFAULT_API_URL = 'https://ingress.perfbase.cloud';
+
+  private const DEFAULT_TIMEOUT = 10;
+
+  /**
    * @var array<string, mixed>
    */
   private const DEFAULTS = [
@@ -48,8 +61,8 @@ class ConfigResolver {
     'debug' => FALSE,
     'log_errors' => TRUE,
     'api_key' => '',
-    'api_url' => 'https://ingress.perfbase.cloud',
-    'timeout' => 10,
+    'api_url' => self::DEFAULT_API_URL,
+    'timeout' => self::DEFAULT_TIMEOUT,
     'proxy' => '',
     'flags' => FeatureFlags::DefaultFlags,
     'sample_rate' => 0.1,
@@ -106,9 +119,9 @@ class ConfigResolver {
       'log_errors' => $this->toBool($config['log_errors'] ?? self::DEFAULTS['log_errors']),
       'api_key' => $this->toString($config['api_key'] ?? self::DEFAULTS['api_key']),
       'api_url' => $this->toString($config['api_url'] ?? self::DEFAULTS['api_url']),
-      'timeout' => $this->toInt($config['timeout'] ?? self::DEFAULTS['timeout']),
+      'timeout' => $this->toInt($config['timeout'] ?? NULL, self::DEFAULT_TIMEOUT),
       'proxy' => $this->toString($config['proxy'] ?? self::DEFAULTS['proxy']),
-      'flags' => $this->toInt($config['flags'] ?? self::DEFAULTS['flags']),
+      'flags' => $this->toInt($config['flags'] ?? NULL, FeatureFlags::DefaultFlags),
       'sample_rate' => $this->toFloat($config['sample_rate'] ?? self::DEFAULTS['sample_rate']),
       'profile_http_status_codes' => $this->resolveHttpStatusCodes($savedConfig, $settingsOverrides),
       'exclude_admin_routes' => $this->toBool($config['exclude_admin_routes'] ?? self::DEFAULTS['exclude_admin_routes']),
@@ -124,18 +137,36 @@ class ConfigResolver {
   }
 
   /**
-   * @return array<string, mixed>
+   * Options for \Perfbase\SDK\Config::fromArray(), which is type-strict.
+   *
+   * Values from settings.php or environment variables often arrive as strings
+   * ("10", ""), so each option is normalised and invalid values fall back to
+   * the defaults instead of disabling profiling.
+   *
+   * @return array{api_key: string, api_url: string, proxy: string|null, timeout: int, flags: int}
    */
   public function getSdkConfig(): array {
     $config = $this->getConfig();
 
+    $apiUrl = trim($config['api_url']);
+    $proxy = trim($config['proxy']);
+    $timeout = $config['timeout'];
+    $flags = $config['flags'];
+
     return [
-      'api_key' => $config['api_key'],
-      'api_url' => $config['api_url'],
-      'proxy' => $config['proxy'] === '' ? NULL : $config['proxy'],
-      'timeout' => $config['timeout'],
-      'flags' => $config['flags'],
+      'api_key' => trim($config['api_key']),
+      'api_url' => $apiUrl === '' ? self::DEFAULT_API_URL : $apiUrl,
+      'proxy' => $proxy === '' ? NULL : $proxy,
+      'timeout' => $timeout > 0 ? $timeout : self::DEFAULT_TIMEOUT,
+      'flags' => $flags >= 0 ? $flags & FeatureFlags::ValidFlagsMask : FeatureFlags::DefaultFlags,
     ];
+  }
+
+  /**
+   * Maps the legacy shipped flags value to the SDK defaults.
+   */
+  public static function migrateLegacyFlags(int $flags): int {
+    return $flags === self::LEGACY_DEFAULT_FLAGS ? FeatureFlags::DefaultFlags : $flags;
   }
 
   /**
@@ -338,16 +369,20 @@ class ConfigResolver {
   /**
    * @param mixed $value
    */
-  private function toInt($value): int {
+  private function toInt($value, int $default): int {
     if (is_int($value)) {
       return $value;
     }
 
-    if (is_numeric($value)) {
+    if (is_string($value) && preg_match('/^\s*-?\d+\s*$/', $value) === 1) {
+      return (int) trim($value);
+    }
+
+    if (is_float($value) && floor($value) === $value) {
       return (int) $value;
     }
 
-    return 0;
+    return $default;
   }
 
   /**

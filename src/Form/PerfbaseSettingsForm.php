@@ -7,6 +7,7 @@ use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Perfbase\Drupal\Config\ConfigResolver;
+use Perfbase\SDK\FeatureFlags;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -14,8 +15,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  *
  * @phpstan-import-type PerfbaseConfig from \Perfbase\Drupal\Config\ConfigResolver
  */
-class PerfbaseSettingsForm extends ConfigFormBase {
-  private ConfigResolver $configResolver;
+final class PerfbaseSettingsForm extends ConfigFormBase {
+  protected ConfigResolver $configResolver;
 
   public function __construct(
     ConfigResolver $configResolver,
@@ -111,10 +112,11 @@ class PerfbaseSettingsForm extends ConfigFormBase {
       '#default_value' => $config['proxy'],
     ];
     $form['flags'] = [
-      '#type' => 'number',
-      '#title' => $this->t('Feature flags bitmask'),
-      '#default_value' => $config['flags'],
-      '#min' => 0,
+      '#type' => 'checkboxes',
+      '#title' => $this->t('Feature flags'),
+      '#options' => $this->flagOptions(),
+      '#default_value' => $this->selectedFlags($config['flags']),
+      '#description' => $this->t('Profiler features to enable. "Use Precise Clock" and "Track CPU Time" add per-call overhead and are opt-in. Leaving every box unchecked enables every feature except those two.'),
     ];
     $form['sample_rate'] = [
       '#type' => 'number',
@@ -192,11 +194,6 @@ class PerfbaseSettingsForm extends ConfigFormBase {
       $form_state->setErrorByName('timeout', $this->t('Timeout must be at least 1 second.'));
     }
 
-    $flags = $this->intValue($form_state->getValue('flags'));
-    if ($flags < 0) {
-      $form_state->setErrorByName('flags', $this->t('Feature flags bitmask cannot be negative.'));
-    }
-
     $sampleRate = $this->floatValue($form_state->getValue('sample_rate'));
     if ($sampleRate < 0.0 || $sampleRate > 1.0) {
       $form_state->setErrorByName('sample_rate', $this->t('Sample rate must be between 0 and 1.'));
@@ -240,7 +237,7 @@ class PerfbaseSettingsForm extends ConfigFormBase {
       ->set('api_url', $this->stringValue($form_state->getValue('api_url')))
       ->set('timeout', $this->intValue($form_state->getValue('timeout')))
       ->set('proxy', $this->stringValue($form_state->getValue('proxy')))
-      ->set('flags', $this->intValue($form_state->getValue('flags')))
+      ->set('flags', $this->flagsValue($form_state->getValue('flags')))
       ->set('sample_rate', $this->floatValue($form_state->getValue('sample_rate')))
       ->set('profile_http_status_codes', $this->parseStatusCodes($this->stringValue($form_state->getValue('profile_http_status_codes'))))
       ->set('environment', $this->stringValue($form_state->getValue('environment')))
@@ -265,6 +262,66 @@ class PerfbaseSettingsForm extends ConfigFormBase {
       ->save();
 
     parent::submitForm($form, $form_state);
+  }
+
+  /**
+   * Flags the extension honours. Deprecated SDK constants are not offered.
+   *
+   * @return array<int, \Drupal\Core\StringTranslation\TranslatableMarkup>
+   */
+  private function flagOptions(): array {
+    return [
+      FeatureFlags::UsePreciseClock => $this->t('Use Precise Clock'),
+      FeatureFlags::TrackCpuTime => $this->t('Track CPU Time'),
+      FeatureFlags::TrackMemoryAllocation => $this->t('Track Memory Allocation'),
+      FeatureFlags::TrackExceptions => $this->t('Track Exceptions'),
+      FeatureFlags::TrackErrors => $this->t('Track PHP Errors'),
+      FeatureFlags::TrackMagicMethods => $this->t('Track Magic Methods'),
+      FeatureFlags::TrackFileCompilation => $this->t('Track File Compilation'),
+      FeatureFlags::TrackOpcache => $this->t('Track OPcache Stats'),
+      FeatureFlags::TrackPdo => $this->t('Track Database Queries (PDO, mysqli)'),
+      FeatureFlags::TrackMongodb => $this->t('Track MongoDB Operations'),
+      FeatureFlags::TrackElasticsearch => $this->t('Track Elasticsearch Operations'),
+      FeatureFlags::TrackCaches => $this->t('Track Cache Operations (Redis, Memcached)'),
+      FeatureFlags::TrackHttp => $this->t('Track Outbound HTTP Requests'),
+      FeatureFlags::TrackMail => $this->t('Track Mail'),
+      FeatureFlags::TrackFileOperations => $this->t('Track File Operations'),
+      FeatureFlags::TrackStreams => $this->t('Track Stream Errors (PHP 8.6+)'),
+      FeatureFlags::TrackProc => $this->t('Track Process Execution'),
+      FeatureFlags::TrackProcessList => $this->t('Track Process List'),
+    ];
+  }
+
+  /**
+   * @return array<int, int>
+   */
+  private function selectedFlags(int $flags): array {
+    $selected = [];
+    foreach (array_keys($this->flagOptions()) as $flag) {
+      if (($flags & $flag) !== 0) {
+        $selected[] = $flag;
+      }
+    }
+
+    return $selected;
+  }
+
+  /**
+   * Combines the checked flags (checkboxes submit unchecked boxes as 0).
+   *
+   * @param mixed $value
+   */
+  private function flagsValue($value): int {
+    if (!is_array($value)) {
+      return max(0, $this->intValue($value)) & FeatureFlags::ValidFlagsMask;
+    }
+
+    $flags = 0;
+    foreach ($value as $flag) {
+      $flags |= $this->intValue($flag);
+    }
+
+    return $flags & FeatureFlags::ValidFlagsMask;
   }
 
   /**

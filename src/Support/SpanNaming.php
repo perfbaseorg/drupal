@@ -2,6 +2,7 @@
 
 namespace Perfbase\Drupal\Support;
 
+use Perfbase\SDK\Utils\UrlSanitizer;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -24,10 +25,38 @@ class SpanNaming {
   }
 
   /**
+   * Full request URL, including the query string.
    *
+   * The query string often identifies the operation, so it is kept;
+   * credential-looking parameter values are redacted by the SDK. The hash of
+   * a one-time login link lives in the path and is redacted here.
    */
   public static function httpUrl(Request $request): string {
-    return $request->getSchemeAndHttpHost() . $request->getPathInfo();
+    $path = $request->getPathInfo();
+    $url = $request->getSchemeAndHttpHost()
+      . $request->getBaseUrl()
+      . self::redactSensitivePath($path === '' ? '/' : $path);
+
+    $query = $request->getQueryString();
+    if ($query !== NULL && $query !== '') {
+      $url .= '?' . $query;
+    }
+
+    return UrlSanitizer::sanitize($url);
+  }
+
+  /**
+   * Redacts credentials that Drupal carries in the path.
+   *
+   * One-time login (password reset) links look like
+   * /user/reset/{uid}/{timestamp}/{hash}[/login]; the hash logs the user in.
+   */
+  public static function redactSensitivePath(string $path): string {
+    return preg_replace(
+      '#^(/user/reset/[^/]+/[^/]+/)[^/]+#',
+      '${1}' . UrlSanitizer::REDACTED,
+      $path
+    ) ?? $path;
   }
 
   /**
@@ -58,7 +87,7 @@ class SpanNaming {
    *
    */
   public static function forConsole(string $commandName): string {
-    return 'artisan';
+    return 'cli';
   }
 
   /**
@@ -99,7 +128,7 @@ class SpanNaming {
    *
    */
   public static function normalizePath(string $path): string {
-    $path = '/' . trim($path, '/');
+    $path = '/' . trim(self::redactSensitivePath('/' . ltrim($path, '/')), '/');
     if ($path === '//') {
       $path = '/';
     }

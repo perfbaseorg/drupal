@@ -24,6 +24,7 @@ services:
       - '@perfbase.config_resolver'
       - '@perfbase.error_handler'
       - '@perfbase.lifecycle_registry'
+      - '@current_user'
     tags:
       - { name: event_subscriber }
 

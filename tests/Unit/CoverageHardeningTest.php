@@ -105,7 +105,7 @@ class CoverageHardeningTest extends TestCase {
     $components = SpanNaming::httpFilterComponents($request);
 
     $this->assertContains('POST orders.view', $components);
-    $this->assertSame('artisan', SpanNaming::forConsole('cache:rebuild'));
+    $this->assertSame('cli', SpanNaming::forConsole('cache:rebuild'));
     $this->assertSame('cron', SpanNaming::forCron('cron.run'));
     $this->assertSame('cron', SpanNaming::forCron('custom'));
     $this->assertSame('queue', SpanNaming::forQueue('worker.alpha'));
@@ -357,7 +357,7 @@ public function getClient(): ?Perfbase {
 
     $output = new NullOutput();
     $subscriber->onCommand(new ConsoleCommandEvent(NULL, new ArrayInput(['queue:work']), $output));
-    $this->assertSame(['artisan'], $perfbase->started);
+    $this->assertSame(['cli'], $perfbase->started);
 
     $subscriber = new ConsoleLifecycleSubscriber(
           new FakePerfbaseFactory($perfbase = new TestPerfbase()),
@@ -366,7 +366,7 @@ public function getClient(): ?Perfbase {
           new ActiveLifecycleRegistry()
       );
     $subscriber->onCommand(new ConsoleCommandEvent(NULL, new ArrayInput([]), $output));
-    $this->assertSame(['artisan'], $perfbase->started);
+    $this->assertSame(['cli'], $perfbase->started);
   }
 
   /**
