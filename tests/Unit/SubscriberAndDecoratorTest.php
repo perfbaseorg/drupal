@@ -183,8 +183,8 @@ class SubscriberAndDecoratorTest extends TestCase {
     $perfbase = new TestPerfbase();
     $manager = new class(
       new \ArrayIterator([]),
-      $this->createMock(CacheBackendInterface::class),
-      $this->createMock(ModuleHandlerInterface::class),
+      $this->createStub(CacheBackendInterface::class),
+      $this->createStub(ModuleHandlerInterface::class),
       new FakePerfbaseFactory($perfbase),
       $this->resolver(),
       new ErrorHandler()

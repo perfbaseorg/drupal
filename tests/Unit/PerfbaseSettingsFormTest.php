@@ -138,7 +138,7 @@ class PerfbaseSettingsFormTest extends TestCase {
     $form = new PerfbaseSettingsForm(
           new ConfigResolver($configFactory, []),
           $configFactory,
-          $this->createMock(TypedConfigManagerInterface::class)
+          $this->createStub(TypedConfigManagerInterface::class)
       );
 
     $built = $form->buildForm([], new TestFormState([]));
@@ -160,7 +160,7 @@ class PerfbaseSettingsFormTest extends TestCase {
     $form = new PerfbaseSettingsForm(
           new ConfigResolver($configFactory, []),
           $configFactory,
-          $this->createMock(TypedConfigManagerInterface::class)
+          $this->createStub(TypedConfigManagerInterface::class)
       );
 
     $formState = new TestFormState([
@@ -218,7 +218,7 @@ class PerfbaseSettingsFormTest extends TestCase {
     $form = new PerfbaseSettingsForm(
       new ConfigResolver($configFactory, []),
       $configFactory,
-      $this->createMock(TypedConfigManagerInterface::class)
+      $this->createStub(TypedConfigManagerInterface::class)
     );
 
     $formState = new TestFormState([
@@ -241,7 +241,7 @@ class PerfbaseSettingsFormTest extends TestCase {
     $form = new PerfbaseSettingsForm(
       new ConfigResolver($configFactory, []),
       $configFactory,
-      $this->createMock(TypedConfigManagerInterface::class)
+      $this->createStub(TypedConfigManagerInterface::class)
     );
 
     $formState = new TestFormState([
@@ -264,7 +264,7 @@ class PerfbaseSettingsFormTest extends TestCase {
     $form = new PerfbaseSettingsForm(
       new ConfigResolver($configFactory, ['flags' => FeatureFlags::TrackPdo | FeatureFlags::TrackHttp | FeatureFlags::TrackSessions]),
       $configFactory,
-      $this->createMock(TypedConfigManagerInterface::class)
+      $this->createStub(TypedConfigManagerInterface::class)
     );
 
     $built = $form->buildForm([], new TestFormState([]));
@@ -286,7 +286,7 @@ class PerfbaseSettingsFormTest extends TestCase {
     $form = new PerfbaseSettingsForm(
       new ConfigResolver($configFactory, []),
       $configFactory,
-      $this->createMock(TypedConfigManagerInterface::class)
+      $this->createStub(TypedConfigManagerInterface::class)
     );
 
     $formState = new TestFormState([
@@ -311,7 +311,7 @@ class PerfbaseSettingsFormTest extends TestCase {
     $form = new PerfbaseSettingsForm(
       new ConfigResolver($configFactory, []),
       $configFactory,
-      $this->createMock(TypedConfigManagerInterface::class)
+      $this->createStub(TypedConfigManagerInterface::class)
     );
 
     $formState = new TestFormState([
@@ -335,7 +335,7 @@ class PerfbaseSettingsFormTest extends TestCase {
     $form = new PerfbaseSettingsForm(
       new ConfigResolver($configFactory, []),
       $configFactory,
-      $this->createMock(TypedConfigManagerInterface::class)
+      $this->createStub(TypedConfigManagerInterface::class)
     );
 
     $fields = [

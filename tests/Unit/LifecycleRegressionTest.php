@@ -162,7 +162,7 @@ class LifecycleRegressionTest extends TestCase {
       new ActiveLifecycleRegistry(),
       new UserSession(['uid' => 42])
     );
-    $kernel = $this->createMock(HttpKernelInterface::class);
+    $kernel = $this->createStub(HttpKernelInterface::class);
     $request = $this->request('/node/1');
     $subscriber->onRequest(new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST));
     $subscriber->onTerminate(new TerminateEvent($kernel, $request, new Response()));

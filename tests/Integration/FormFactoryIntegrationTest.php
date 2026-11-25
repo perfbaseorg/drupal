@@ -22,7 +22,7 @@ class FormFactoryIntegrationTest extends TestCase {
     $container = new ContainerBuilder();
     $configFactory = new ArrayConfigFactory();
     $resolver = new ConfigResolver($configFactory, []);
-    $typedConfig = $this->createMock(TypedConfigManagerInterface::class);
+    $typedConfig = $this->createStub(TypedConfigManagerInterface::class);
 
     $container->set('perfbase.config_resolver', $resolver);
     $container->set('config.factory', $configFactory);
@@ -39,8 +39,8 @@ class FormFactoryIntegrationTest extends TestCase {
   public function testSettingsFormCreateRejectsWrongContainerServices(): void {
     $container = new ContainerBuilder();
     $container->set('perfbase.config_resolver', new \stdClass());
-    $container->set('config.factory', $this->createMock(ConfigFactoryInterface::class));
-    $container->set('config.typed', $this->createMock(TypedConfigManagerInterface::class));
+    $container->set('config.factory', $this->createStub(ConfigFactoryInterface::class));
+    $container->set('config.typed', $this->createStub(TypedConfigManagerInterface::class));
 
     $this->expectException(\RuntimeException::class);
     PerfbaseSettingsForm::create($container);

@@ -137,8 +137,8 @@ class PerfbaseFactoryAndQueueTest extends TestCase {
   public function testQueueWorkerManagerWrapsQueueWorkers(): void {
     $manager = new class(
       new \ArrayIterator([]),
-      $this->createMock(CacheBackendInterface::class),
-      $this->createMock(ModuleHandlerInterface::class),
+      $this->createStub(CacheBackendInterface::class),
+      $this->createStub(ModuleHandlerInterface::class),
       new FakePerfbaseFactory(new TestPerfbase()),
       $this->enabledResolver(),
       new ErrorHandler()
