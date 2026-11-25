@@ -330,8 +330,9 @@ Current package validation includes:
 - PHPStan level 9 with Drupal-aware analysis
 - PHPCS with Drupal coding standards
 - GitHub Actions on Drupal `10.x` with PHP `8.1`, and Drupal `11.x` with PHP `8.3`, `8.5` and `8.6`
+- Non-blocking GitHub Actions rows for the upcoming Drupal `11.5` (PHP `8.3`) and Drupal `12.0` (PHP `8.5` and `8.6`) pre-releases. A failing pre-release row does not fail the workflow.
 
-The current suite focuses on unit coverage plus fixture-backed wiring checks. It is not yet a full booted-Drupal kernel test suite.
+The current suite focuses on unit coverage plus fixture-backed wiring checks. It is not yet a full booted-Drupal kernel test suite. Passing against a pre-release does not by itself declare support for it: the `drupal/core` constraint and `core_version_requirement` are widened only once a release has been checked on a real site.
 
 ## Development
 
