@@ -29,7 +29,7 @@
   },
   "require-dev": {
     "dealerdirect/phpcodesniffer-composer-installer": "^1.1",
-    "drupal/coder": "^8.3",
+    "drupal/coder": "^8.3 || ^9.0",
     "mglaman/phpstan-drupal": "^2.0",
     "phpstan/phpstan": "^2.1",
     "phpunit/phpunit": "^9.6.34 || ^12.0"
