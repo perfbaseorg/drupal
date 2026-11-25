@@ -51,6 +51,22 @@ class PerfbaseSettingsFormTest extends TestCase {
                 return new TranslatableMarkup($text, $args, $options);
       }
 
+      /**
+       * Drupal 12 added this to the interface. Drupal 10 and 11 do not
+       * declare it, and an extra method on the double is harmless there.
+       */
+      public function selectPluralForm(int|float $count, string $string, ?string $langcode = NULL): string {
+        // A translated string carries its plural forms separated by
+        // PoItem::DELIMITER.
+        $forms = explode("\0", $string);
+
+        if ($count == 1 || count($forms) === 1) {
+          return $forms[0];
+        }
+
+        return $forms[1] ?? $forms[0];
+      }
+
     });
     $container->set('messenger', new class implements MessengerInterface {
 
