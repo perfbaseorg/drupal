@@ -214,6 +214,22 @@ final class PerfbaseSettingsForm extends ConfigFormBase {
       );
     }
 
+    // The SDK refuses the whole client over a bad endpoint, which leaves
+    // profiling off with nothing but a line in the log. Catch it here instead.
+    if (!$this->isOverridden('api_url')) {
+      $apiUrl = trim($this->stringValue($form_state->getValue('api_url')));
+      if ($apiUrl !== '' && !$this->isUrlWithScheme($apiUrl, ['https'])) {
+        $form_state->setErrorByName('api_url', $this->t('API URL must be a valid URL using HTTPS.'));
+      }
+    }
+
+    if (!$this->isOverridden('proxy')) {
+      $proxy = trim($this->stringValue($form_state->getValue('proxy')));
+      if ($proxy !== '' && !$this->isUrlWithScheme($proxy, ['http', 'https', 'socks5', 'socks5h'])) {
+        $form_state->setErrorByName('proxy', $this->t('Proxy must be a valid URL using http, https, socks5, or socks5h.'));
+      }
+    }
+
     foreach (['http', 'console', 'cron', 'queue'] as $context) {
       if (!$this->isOverridden('include', $context)) {
         $this->validateRegexFilters(
@@ -556,6 +572,18 @@ final class PerfbaseSettingsForm extends ConfigFormBase {
         return;
       }
     }
+  }
+
+  /**
+   * Whether a value is an absolute URL with one of the given schemes.
+   *
+   * @param array<int, string> $schemes
+   */
+  private function isUrlWithScheme(string $value, array $schemes): bool {
+    $parts = parse_url($value);
+    $scheme = is_array($parts) && is_string($parts['scheme'] ?? NULL) ? strtolower($parts['scheme']) : '';
+
+    return filter_var($value, FILTER_VALIDATE_URL) !== FALSE && in_array($scheme, $schemes, TRUE);
   }
 
   /**

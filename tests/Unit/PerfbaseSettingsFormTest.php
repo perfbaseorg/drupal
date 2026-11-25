@@ -520,4 +520,70 @@ class PerfbaseSettingsFormTest extends TestCase {
     $this->assertSame([], $formState->getErrors());
   }
 
+  /**
+   *
+   */
+  public function testValidateFormRejectsEndpointsTheSdkWouldReject(): void {
+    $configFactory = new ArrayConfigFactory();
+    $form = new PerfbaseSettingsForm(
+      new ConfigResolver($configFactory, []),
+      $configFactory,
+      $this->createStub(TypedConfigManagerInterface::class)
+    );
+
+    $rejected = [
+      'api_url' => ['http://receiver.example.test', 'receiver.example.test', 'ftp://receiver.example.test'],
+      'proxy' => ['proxy.example.test:8080', 'socks4://proxy.example.test:1080', 'not a url'],
+    ];
+
+    foreach ($rejected as $field => $values) {
+      foreach ($values as $value) {
+        $formState = new TestFormState([
+          'timeout' => 10,
+          'sample_rate' => 0.1,
+          'api_url' => $field === 'api_url' ? $value : 'https://receiver.example.test',
+          'proxy' => $field === 'proxy' ? $value : '',
+        ]);
+        $builtForm = [];
+
+        $form->validateForm($builtForm, $formState);
+
+        $this->assertArrayHasKey($field, $formState->getErrors(), $field . ': ' . $value);
+      }
+    }
+  }
+
+  /**
+   *
+   */
+  public function testValidateFormAcceptsEndpointsTheSdkAccepts(): void {
+    $configFactory = new ArrayConfigFactory();
+    $form = new PerfbaseSettingsForm(
+      new ConfigResolver($configFactory, []),
+      $configFactory,
+      $this->createStub(TypedConfigManagerInterface::class)
+    );
+
+    $accepted = [
+      ['', ''],
+      ['https://receiver.example.test', ''],
+      ['', 'http://proxy.example.test:8080'],
+      ['', 'socks5h://user:pass@proxy.example.test:1080'],
+    ];
+
+    foreach ($accepted as [$apiUrl, $proxy]) {
+      $formState = new TestFormState([
+        'timeout' => 10,
+        'sample_rate' => 0.1,
+        'api_url' => $apiUrl,
+        'proxy' => $proxy,
+      ]);
+      $builtForm = [];
+
+      $form->validateForm($builtForm, $formState);
+
+      $this->assertSame([], $formState->getErrors(), $apiUrl . ' ' . $proxy);
+    }
+  }
+
 }
