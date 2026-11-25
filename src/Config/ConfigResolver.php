@@ -249,9 +249,14 @@ class ConfigResolver {
   }
 
   /**
+   * Overrides supplied by settings.php, as written there.
+   *
+   * Values here always win over saved config, so nothing should persist them
+   * into it.
+   *
    * @return array<string, mixed>
    */
-  private function getSettingsOverrides(): array {
+  public function getSettingsOverrides(): array {
     if ($this->settingsOverrides !== NULL) {
       return $this->settingsOverrides;
     }

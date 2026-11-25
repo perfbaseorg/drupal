@@ -182,6 +182,8 @@ final class PerfbaseSettingsForm extends ConfigFormBase {
       ];
     }
 
+    $this->lockOverriddenElements($form);
+
     return parent::buildForm($form, $form_state);
   }
 
@@ -189,35 +191,47 @@ final class PerfbaseSettingsForm extends ConfigFormBase {
    * @param array<mixed> $form
    */
   public function validateForm(array &$form, FormStateInterface $form_state): void {
-    $timeout = $this->intValue($form_state->getValue('timeout'));
-    if ($timeout < 1) {
-      $form_state->setErrorByName('timeout', $this->t('Timeout must be at least 1 second.'));
+    // Values supplied by settings.php are locked above and never submitted.
+    if (!$this->isOverridden('timeout')) {
+      $timeout = $this->intValue($form_state->getValue('timeout'));
+      if ($timeout < 1) {
+        $form_state->setErrorByName('timeout', $this->t('Timeout must be at least 1 second.'));
+      }
     }
 
-    $sampleRate = $this->floatValue($form_state->getValue('sample_rate'));
-    if ($sampleRate < 0.0 || $sampleRate > 1.0) {
-      $form_state->setErrorByName('sample_rate', $this->t('Sample rate must be between 0 and 1.'));
+    if (!$this->isOverridden('sample_rate')) {
+      $sampleRate = $this->floatValue($form_state->getValue('sample_rate'));
+      if ($sampleRate < 0.0 || $sampleRate > 1.0) {
+        $form_state->setErrorByName('sample_rate', $this->t('Sample rate must be between 0 and 1.'));
+      }
     }
 
-    $this->validateStatusCodes(
-      $form_state,
-      'profile_http_status_codes',
-      $this->stringValue($form_state->getValue('profile_http_status_codes'))
-    );
+    if (!$this->isOverridden('profile_http_status_codes')) {
+      $this->validateStatusCodes(
+        $form_state,
+        'profile_http_status_codes',
+        $this->stringValue($form_state->getValue('profile_http_status_codes'))
+      );
+    }
 
     foreach (['http', 'console', 'cron', 'queue'] as $context) {
-      $this->validateRegexFilters(
-        $form_state,
-        'include_' . $context,
-        $this->stringValue($form_state->getValue('include_' . $context)),
-        'Include'
-      );
-      $this->validateRegexFilters(
-        $form_state,
-        'exclude_' . $context,
-        $this->stringValue($form_state->getValue('exclude_' . $context)),
-        'Exclude'
-      );
+      if (!$this->isOverridden('include', $context)) {
+        $this->validateRegexFilters(
+          $form_state,
+          'include_' . $context,
+          $this->stringValue($form_state->getValue('include_' . $context)),
+          'Include'
+        );
+      }
+
+      if (!$this->isOverridden('exclude', $context)) {
+        $this->validateRegexFilters(
+          $form_state,
+          'exclude_' . $context,
+          $this->stringValue($form_state->getValue('exclude_' . $context)),
+          'Exclude'
+        );
+      }
     }
 
     parent::validateForm($form, $form_state);
@@ -229,39 +243,127 @@ final class PerfbaseSettingsForm extends ConfigFormBase {
   public function submitForm(array &$form, FormStateInterface $form_state): void {
     $config = $this->config('perfbase.settings');
 
-    $config
-      ->set('enabled', (bool) $form_state->getValue('enabled'))
-      ->set('debug', (bool) $form_state->getValue('debug'))
-      ->set('log_errors', (bool) $form_state->getValue('log_errors'))
-      ->set('api_key', $this->stringValue($form_state->getValue('api_key')))
-      ->set('api_url', $this->stringValue($form_state->getValue('api_url')))
-      ->set('timeout', $this->intValue($form_state->getValue('timeout')))
-      ->set('proxy', $this->stringValue($form_state->getValue('proxy')))
-      ->set('flags', $this->flagsValue($form_state->getValue('flags')))
-      ->set('sample_rate', $this->floatValue($form_state->getValue('sample_rate')))
-      ->set('profile_http_status_codes', $this->parseStatusCodes($this->stringValue($form_state->getValue('profile_http_status_codes'))))
-      ->set('environment', $this->stringValue($form_state->getValue('environment')))
-      ->set('app_version', $this->stringValue($form_state->getValue('app_version')))
-      ->set('profile_http', (bool) $form_state->getValue('profile_http'))
-      ->set('exclude_admin_routes', (bool) $form_state->getValue('exclude_admin_routes'))
-      ->set('profile_console', (bool) $form_state->getValue('profile_console'))
-      ->set('profile_cron', (bool) $form_state->getValue('profile_cron'))
-      ->set('profile_queue', (bool) $form_state->getValue('profile_queue'))
-      ->set('include', [
-        'http' => $this->parseFilterLines($this->stringValue($form_state->getValue('include_http'))),
-        'console' => $this->parseFilterLines($this->stringValue($form_state->getValue('include_console'))),
-        'cron' => $this->parseFilterLines($this->stringValue($form_state->getValue('include_cron'))),
-        'queue' => $this->parseFilterLines($this->stringValue($form_state->getValue('include_queue'))),
-      ])
-      ->set('exclude', [
-        'http' => $this->parseFilterLines($this->stringValue($form_state->getValue('exclude_http'))),
-        'console' => $this->parseFilterLines($this->stringValue($form_state->getValue('exclude_console'))),
-        'cron' => $this->parseFilterLines($this->stringValue($form_state->getValue('exclude_cron'))),
-        'queue' => $this->parseFilterLines($this->stringValue($form_state->getValue('exclude_queue'))),
-      ])
-      ->save();
+    $values = [
+      'enabled' => (bool) $form_state->getValue('enabled'),
+      'debug' => (bool) $form_state->getValue('debug'),
+      'log_errors' => (bool) $form_state->getValue('log_errors'),
+      'api_key' => $this->stringValue($form_state->getValue('api_key')),
+      'api_url' => $this->stringValue($form_state->getValue('api_url')),
+      'timeout' => $this->intValue($form_state->getValue('timeout')),
+      'proxy' => $this->stringValue($form_state->getValue('proxy')),
+      'flags' => $this->flagsValue($form_state->getValue('flags')),
+      'sample_rate' => $this->floatValue($form_state->getValue('sample_rate')),
+      'profile_http_status_codes' => $this->parseStatusCodes($this->stringValue($form_state->getValue('profile_http_status_codes'))),
+      'environment' => $this->stringValue($form_state->getValue('environment')),
+      'app_version' => $this->stringValue($form_state->getValue('app_version')),
+      'profile_http' => (bool) $form_state->getValue('profile_http'),
+      'exclude_admin_routes' => (bool) $form_state->getValue('exclude_admin_routes'),
+      'profile_console' => (bool) $form_state->getValue('profile_console'),
+      'profile_cron' => (bool) $form_state->getValue('profile_cron'),
+      'profile_queue' => (bool) $form_state->getValue('profile_queue'),
+    ];
+
+    // Values supplied by settings.php win at runtime, so they are left as
+    // stored instead of being copied into configuration, which would move a
+    // key that is meant to live only in settings.php into the database and
+    // any exported YAML.
+    foreach ($values as $key => $value) {
+      if (!$this->isOverridden($key)) {
+        $config->set($key, $value);
+      }
+    }
+
+    foreach (['include', 'exclude'] as $tree) {
+      $filters = $config->get($tree);
+      if (!is_array($filters)) {
+        $filters = [];
+      }
+
+      foreach (['http', 'console', 'cron', 'queue'] as $context) {
+        if (!$this->isOverridden($tree, $context)) {
+          $filters[$context] = $this->parseFilterLines($this->stringValue($form_state->getValue($tree . '_' . $context)));
+        }
+      }
+
+      $config->set($tree, $filters);
+    }
+
+    $config->save();
 
     parent::submitForm($form, $form_state);
+  }
+
+  /**
+   * Disables the elements whose value settings.php provides.
+   *
+   * Those values win at runtime, so editing them here would have no effect.
+   * Locking them also means they are never submitted, which submitForm()
+   * relies on.
+   *
+   * @param array<string, mixed> $form
+   */
+  private function lockOverriddenElements(array &$form): void {
+    $locked = [];
+
+    foreach (array_keys($form) as $name) {
+      if (is_string($name) && $this->isOverridden($name)) {
+        $locked[$name] = $this->settingPath($name);
+      }
+    }
+
+    foreach (['include', 'exclude'] as $tree) {
+      foreach (['http', 'console', 'cron', 'queue'] as $context) {
+        if ($this->isOverridden($tree, $context)) {
+          $locked[$tree . '_' . $context] = $this->settingPath($tree, $context);
+        }
+      }
+    }
+
+    foreach ($locked as $name => $setting) {
+      $element = $form[$name] ?? NULL;
+      if (!is_array($element)) {
+        continue;
+      }
+
+      $element['#disabled'] = TRUE;
+      $element['#description'] = $this->t('Set in settings.php by @setting, which takes precedence over this form. Remove the override to change it here.', ['@setting' => $setting]);
+
+      // Never send a secret that lives in settings.php to the browser.
+      if ($name === 'api_key' || $name === 'proxy') {
+        $element['#default_value'] = '';
+      }
+
+      $form[$name] = $element;
+    }
+  }
+
+  /**
+   * Whether settings.php supplies this value, either as a scalar key or as
+   * one context of the include or exclude filters.
+   */
+  private function isOverridden(string $key, ?string $context = NULL): bool {
+    $overrides = $this->configResolver->getSettingsOverrides();
+
+    if ($context === NULL) {
+      return array_key_exists($key, $overrides);
+    }
+
+    $tree = $overrides[$key] ?? NULL;
+
+    return is_array($tree) && array_key_exists($context, $tree);
+  }
+
+  /**
+   * The settings.php expression that supplies a value, for form messages.
+   */
+  private function settingPath(string $key, ?string $context = NULL): string {
+    $path = "\$settings['perfbase']['" . $key . "']";
+
+    if ($context !== NULL) {
+      $path = "\$settings['perfbase']['" . $key . "']['" . $context . "']";
+    }
+
+    return $path;
   }
 
   /**

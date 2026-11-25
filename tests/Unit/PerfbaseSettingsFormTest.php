@@ -381,4 +381,143 @@ class PerfbaseSettingsFormTest extends TestCase {
     }
   }
 
+  /**
+   *
+   */
+  public function testSavingTheUntouchedFormKeepsSettingsPhpSecretsOutOfConfig(): void {
+    $overrides = ['api_key' => 'settings-token'];
+    $configFactory = new ArrayConfigFactory([
+      'perfbase.settings' => [
+        'api_key' => 'stored-token',
+      ],
+    ]);
+    $form = new PerfbaseSettingsForm(
+      new ConfigResolver($configFactory, $overrides),
+      $configFactory,
+      $this->createStub(TypedConfigManagerInterface::class)
+    );
+
+    $built = $form->buildForm([], new TestFormState([]));
+
+    // A browser submits the values the form displays.
+    $submitted = [];
+    foreach ($built as $name => $element) {
+      if (is_string($name) && is_array($element) && array_key_exists('#default_value', $element)) {
+        $submitted[$name] = $element['#default_value'];
+      }
+    }
+    $form->submitForm($built, new TestFormState($submitted));
+
+    $saved = $configFactory->getEditable('perfbase.settings')->get('api_key');
+
+    $this->assertSame('stored-token', $saved);
+  }
+
+  /**
+   *
+   */
+  public function testBuildFormLocksAndHidesValuesOverriddenInSettingsPhp(): void {
+    $overrides = [
+      'api_key' => 'settings-token',
+      'proxy' => 'http://user:pass@proxy.example.test:8080',
+      'timeout' => 30,
+      'include' => ['console' => ['cache:*']],
+    ];
+    $configFactory = new ArrayConfigFactory();
+    $form = new PerfbaseSettingsForm(
+      new ConfigResolver($configFactory, $overrides),
+      $configFactory,
+      $this->createStub(TypedConfigManagerInterface::class)
+    );
+
+    $built = $form->buildForm([], new TestFormState([]));
+
+    foreach (['api_key', 'proxy', 'timeout', 'include_console'] as $name) {
+      $this->assertTrue($built[$name]['#disabled'], $name);
+    }
+
+    // A secret that lives in settings.php is not sent to the browser.
+    $this->assertSame('', $built['api_key']['#default_value']);
+    $this->assertSame('', $built['proxy']['#default_value']);
+
+    foreach (['api_url', 'sample_rate', 'include_http', 'exclude_console'] as $name) {
+      $this->assertArrayNotHasKey('#disabled', $built[$name], $name);
+    }
+  }
+
+  /**
+   *
+   */
+  public function testSubmitFormLeavesOverriddenValuesAsStored(): void {
+    $overrides = [
+      'api_key' => 'settings-token',
+      'sample_rate' => 0.25,
+      'include' => ['http' => ['GET /settings-only']],
+    ];
+    $configFactory = new ArrayConfigFactory([
+      'perfbase.settings' => [
+        'api_key' => 'stored-token',
+        'sample_rate' => 0.75,
+        'include' => [
+          'http' => ['stored/*'],
+          'console' => ['stored-console/*'],
+        ],
+      ],
+    ]);
+    $form = new PerfbaseSettingsForm(
+      new ConfigResolver($configFactory, $overrides),
+      $configFactory,
+      $this->createStub(TypedConfigManagerInterface::class)
+    );
+
+    $formState = new TestFormState([
+      'api_key' => 'crafted-token',
+      'timeout' => 15,
+      'sample_rate' => 0.9,
+      'include_http' => 'crafted/*',
+      'include_console' => 'console/*',
+    ]);
+    $builtForm = [];
+
+    $form->submitForm($builtForm, $formState);
+
+    $saved = $configFactory->getEditable('perfbase.settings');
+
+    $this->assertSame('stored-token', $saved->get('api_key'));
+    $this->assertSame(0.75, $saved->get('sample_rate'));
+    $this->assertSame(['stored/*'], $saved->get('include')['http']);
+    $this->assertSame(['console/*'], $saved->get('include')['console']);
+    $this->assertSame(15, $saved->get('timeout'));
+  }
+
+  /**
+   *
+   */
+  public function testValidateFormIgnoresValuesOverriddenInSettingsPhp(): void {
+    $overrides = [
+      'timeout' => 30,
+      'profile_http_status_codes' => [200],
+      'include' => ['http' => ['/[unterminated/']],
+    ];
+    $configFactory = new ArrayConfigFactory();
+    $form = new PerfbaseSettingsForm(
+      new ConfigResolver($configFactory, $overrides),
+      $configFactory,
+      $this->createStub(TypedConfigManagerInterface::class)
+    );
+
+    // A disabled element is not submitted, so no value arrives for it.
+    $formState = new TestFormState([
+      'timeout' => NULL,
+      'sample_rate' => 0.1,
+      'profile_http_status_codes' => NULL,
+      'include_http' => NULL,
+    ]);
+    $builtForm = [];
+
+    $form->validateForm($builtForm, $formState);
+
+    $this->assertSame([], $formState->getErrors());
+  }
+
 }

@@ -120,6 +120,8 @@ $settings['perfbase'] = [
 ];
 ```
 
+Values set here always win over saved config. The settings form shows them as disabled and leaves them untouched when it saves, so an API key kept in `settings.php` is never copied into stored configuration or into a config export. Remove the override to edit a value through the form.
+
 ### Configuration Reference
 
 | Key | Type | Default | Notes |
