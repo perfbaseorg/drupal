@@ -2,7 +2,7 @@
 
 All notable changes to `perfbase/drupal` will be documented in this file.
 
-## Unreleased
+## 1.6.0 (2026-12-29)
 
 - Traces can be kept and sent in bulk: set `sending.mode` to `database` or `file`. `sync` stays the default. Run `drush updatedb` after updating.
 - New commands `perfbase:sync` and `perfbase:clear`, for `dr` (Drupal 11.5 and newer) and Drush 12 or 13. In the two new modes, cron also sends what is waiting.
