@@ -9,6 +9,8 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Queue\QueueWorkerInterface;
 use Drupal\Core\Queue\QueueWorkerManagerInterface;
 use Perfbase\Drupal\Runtime\PerfbaseFactoryInterface;
+use Perfbase\SDK\Extension\ExtensionInterface;
+use Perfbase\SDK\Http\HttpClientInterface;
 use Perfbase\SDK\Perfbase;
 use Perfbase\SDK\SubmitResult;
 
@@ -428,6 +430,125 @@ class FakeQueueWorkerManager implements QueueWorkerManagerInterface {
    */
   public function getInstance(array $options) {
     return $options;
+  }
+
+}
+
+/**
+ * Collects calls and attributes until reset(), as the real extension does.
+ */
+class CollectingExtension implements ExtensionInterface {
+  /**
+   * @var array<int, string> */
+  public array $calls = [];
+
+  /**
+   * @var array<string, string> */
+  public array $attributes = [];
+
+  public ?string $throwOnAttribute = NULL;
+
+  /**
+   *
+   */
+  public function call(string $name): void {
+    $this->calls[] = $name;
+  }
+
+  /**
+   *
+   */
+  public function isAvailable(): bool {
+    return TRUE;
+  }
+
+  /**
+   *
+   */
+  public function startSpan(string $spanName, int $flags, array $attributes = []): void {
+  }
+
+  /**
+   *
+   */
+  public function stopSpan(string $spanName): void {
+  }
+
+  /**
+   *
+   */
+  public function getSpanData(string $spanName = ''): string {
+    return (string) json_encode(['calls' => $this->calls, 'attributes' => $this->attributes]);
+  }
+
+  /**
+   *
+   */
+  public function getVersion(): string {
+    return '0.1.0';
+  }
+
+  /**
+   *
+   */
+  public function getWireVersion(): int {
+    return 1;
+  }
+
+  /**
+   *
+   */
+  public function getFlags(): int {
+    return 0;
+  }
+
+  /**
+   *
+   */
+  public function setAttribute(string $key, string $value): void {
+    if ($key === $this->throwOnAttribute) {
+      throw new \RuntimeException('attribute rejected');
+    }
+
+    $this->attributes[$key] = $value;
+  }
+
+  /**
+   *
+   */
+  public function reset(): void {
+    $this->calls = [];
+    $this->attributes = [];
+  }
+
+}
+
+/**
+ * Answers with the scripted statuses or exceptions, then 202.
+ */
+class ScriptedHttpClient implements HttpClientInterface {
+  /**
+   * @var array<int, mixed> */
+  public array $responses = [];
+
+  /**
+   * @var array<int, array{calls: array<int, string>, attributes: array<string, string>}> */
+  public array $traces = [];
+
+  /**
+   * @param array<string, mixed> $options
+   */
+  public function post(string $uri, array $options = []): SubmitResult {
+    $this->traces[] = json_decode((string) $options['body'], TRUE);
+    $response = array_shift($this->responses) ?? 202;
+
+    if ($response instanceof \Throwable) {
+      throw $response;
+    }
+
+    return $response === 202
+      ? SubmitResult::success($response)
+      : SubmitResult::retryableFailure($response, 'refused');
   }
 
 }

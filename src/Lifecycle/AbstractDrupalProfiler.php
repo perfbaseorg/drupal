@@ -73,6 +73,8 @@ abstract class AbstractDrupalProfiler {
       return;
     }
 
+    $claimed = NULL;
+
     try {
       $perfbase = $this->getPerfbase();
       if ($perfbase === NULL) {
@@ -87,12 +89,19 @@ abstract class AbstractDrupalProfiler {
         return;
       }
 
+      $claimed = $perfbase;
       $perfbase->startTraceSpan($this->spanName);
       $this->started = TRUE;
       self::$traceOwners[spl_object_id($perfbase)] = $this;
       $this->setDefaultAttributes();
     }
     catch (\Throwable $exception) {
+      // A half-started trace is dropped: debug mode rethrows out of here, so
+      // nothing would ever stop it.
+      if ($claimed !== NULL) {
+        $this->finishTrace($claimed, TRUE);
+      }
+
       $this->errorHandler->handle($exception, $this->config, 'start');
     }
   }
@@ -101,63 +110,61 @@ abstract class AbstractDrupalProfiler {
    *
    */
   public function stopProfiling(): void {
-    if (!$this->started) {
+    $perfbase = $this->perfbase;
+    if (!$this->started || $perfbase === NULL) {
       return;
     }
 
-    $perfbase = NULL;
-    $submitted = FALSE;
+    // The SDK resets itself only after a successful delivery.
+    $delivered = FALSE;
 
     try {
-      $perfbase = $this->getPerfbase();
-      if ($perfbase === NULL) {
-        return;
-      }
-
       $this->beforeStop();
 
       foreach ($this->attributes as $key => $value) {
         $perfbase->setAttribute($key, $value);
       }
 
-      if (!$perfbase->stopTraceSpan($this->spanName)) {
-        return;
-      }
-
-      if (!$this->shouldSubmitTrace()) {
-        $perfbase->reset();
-        $submitted = TRUE;
+      if (!$perfbase->stopTraceSpan($this->spanName) || !$this->shouldSubmitTrace()) {
         return;
       }
 
       $result = $perfbase->submitTrace();
-      $submitted = TRUE;
+      $delivered = $result->isSuccess();
 
-      if (!$result->isSuccess()) {
-        // The SDK keeps trace data after a failed delivery. Discard it so it
-        // does not leak into the next trace of a long-running process
-        // (drush queue:run, cron processing many queue items).
-        $perfbase->reset();
+      if (!$delivered) {
         $this->handleSubmitFailure($result);
       }
     }
     catch (\Throwable $exception) {
-      if ($perfbase !== NULL && !$submitted) {
-        try {
-          $perfbase->reset();
-        }
-        catch (\Throwable $resetException) {
-          // Nothing else to clean up; report the original failure below.
-        }
-      }
-
       $this->errorHandler->handle($exception, $this->config, 'stop');
     }
     finally {
-      $this->started = FALSE;
-      if ($perfbase !== NULL && (self::$traceOwners[spl_object_id($perfbase)] ?? NULL) === $this) {
-        unset(self::$traceOwners[spl_object_id($perfbase)]);
-      }
+      $this->finishTrace($perfbase, !$delivered);
+    }
+  }
+
+  /**
+   * Gives up ownership of the trace and, unless delivered, discards its data.
+   *
+   * Without this, the calls and attributes of one job would be part of the
+   * next trace of a long-running process.
+   */
+  private function finishTrace(Perfbase $perfbase, bool $discard): void {
+    $this->started = FALSE;
+    if ((self::$traceOwners[spl_object_id($perfbase)] ?? NULL) === $this) {
+      unset(self::$traceOwners[spl_object_id($perfbase)]);
+    }
+
+    if (!$discard) {
+      return;
+    }
+
+    try {
+      $perfbase->reset();
+    }
+    catch (\Throwable $exception) {
+      // Nothing else to clean up, and the original failure must not be lost.
     }
   }
 
@@ -180,8 +187,9 @@ abstract class AbstractDrupalProfiler {
   /**
    *
    */
-  public function setException(string $message): void {
-    $this->setAttribute('exception', $message);
+  public function setException(\Throwable $exception): void {
+    // The class name only: messages can hold personal data and secrets.
+    $this->setAttribute('exception', get_debug_type($exception));
   }
 
   /**

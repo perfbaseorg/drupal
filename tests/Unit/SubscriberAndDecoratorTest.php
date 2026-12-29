@@ -119,7 +119,7 @@ class SubscriberAndDecoratorTest extends TestCase {
     $subscriber->onResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, new Response('', 500)));
     $subscriber->onTerminate(new TerminateEvent($kernel, $request, new Response('', 500)));
 
-    $this->assertSame('fail', $perfbase->attributes['exception']);
+    $this->assertSame(\RuntimeException::class, $perfbase->attributes['exception']);
     $this->assertSame('500', $perfbase->attributes['http_status_code']);
     $this->assertSame(1, $perfbase->submitCalls);
     $this->assertSame(0, $perfbase->resetCalls);
@@ -145,7 +145,7 @@ class SubscriberAndDecoratorTest extends TestCase {
     $subscriber->onError(new ConsoleErrorEvent($input, $output, new \RuntimeException('boom'), $command));
     $subscriber->onTerminate(new ConsoleTerminateEvent($command, $input, $output, 1));
 
-    $this->assertSame('boom', $perfbase->attributes['exception']);
+    $this->assertSame(\RuntimeException::class, $perfbase->attributes['exception']);
     $this->assertSame('1', $perfbase->attributes['exit_code']);
   }
 

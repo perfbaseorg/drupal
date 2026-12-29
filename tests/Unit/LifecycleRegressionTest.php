@@ -313,7 +313,7 @@ class LifecycleRegressionTest extends TestCase {
       $this->assertSame('queue failed', $exception->getMessage());
     }
 
-    $this->assertSame('queue failed', $perfbase->attributes['exception']);
+    $this->assertSame(\RuntimeException::class, $perfbase->attributes['exception']);
   }
 
   /**

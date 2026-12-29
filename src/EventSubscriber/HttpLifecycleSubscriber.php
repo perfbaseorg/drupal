@@ -93,7 +93,7 @@ class HttpLifecycleSubscriber implements EventSubscriberInterface {
   public function onException(ExceptionEvent $event): void {
     $lifecycle = $this->registry->get(self::KEY);
     if ($lifecycle instanceof HttpRequestLifecycle) {
-      $lifecycle->setException($event->getThrowable()->getMessage());
+      $lifecycle->setException($event->getThrowable());
     }
   }
 

@@ -225,11 +225,11 @@ class CoverageHardeningTest extends TestCase {
     $this->assertTrue($lifecycle->exposeProfilerAvailable());
 
     $lifecycle->startProfiling();
-    $lifecycle->setException('boom');
+    $lifecycle->setException(new \RuntimeException('boom'));
     $lifecycle->setExitCode(12);
     $lifecycle->stopProfiling();
 
-    $this->assertSame('boom', $perfbase->attributes['exception']);
+    $this->assertSame(\RuntimeException::class, $perfbase->attributes['exception']);
     $this->assertSame('12', $perfbase->attributes['exit_code']);
     $this->assertSame(['submit:Trace submission failed (retryable_failure): temporary failure'], $captured);
     $this->assertFalse($lifecycle->wasStarted());
@@ -398,7 +398,7 @@ public function getClient(): ?Perfbase {
       $this->assertSame('cron failed', $exception->getMessage());
     }
 
-    $this->assertSame('cron failed', $perfbase->attributes['exception']);
+    $this->assertSame(\RuntimeException::class, $perfbase->attributes['exception']);
     $this->assertSame(['cron'], $perfbase->stopped);
   }
 
