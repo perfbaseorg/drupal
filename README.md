@@ -294,7 +294,7 @@ HTTP requests also attach:
 - `user_id` for authenticated users (from Drupal's `current_user`)
 - `drupal.route_name` when available
 
-Queue traces also attach `queue` (the worker plugin ID); console traces attach `exit_code` and `drupal.command`. Any trace whose work threw attaches `exception` (the message).
+Queue traces also attach `queue` (the worker plugin ID); console traces attach `exit_code` and `drupal.command`. Any trace whose work threw attaches `exception` (the class name only, never the message).
 
 By default, traces for Drupal admin routes are discarded. You can disable that with `exclude_admin_routes: false` if you want admin traffic included.
 
@@ -305,7 +305,7 @@ Naming logic is implemented in [`src/Support/SpanNaming.php`](./src/Support/Span
 ## Runtime Behavior
 
 - The module is fail-open in production mode: profiling and submission errors (including `PerfbaseException` from `submitTrace()`) are caught and never change the response or the application's exception.
-- After a failed or rejected submission the trace data is discarded, so it cannot leak into the next trace of a long-running process.
+- A trace that is not delivered (rejected, failed, filtered out or broken by a profiling error) is discarded, so nothing of it reaches the next trace of a long-running process.
 - Profiling errors are logged when `log_errors` is enabled.
 - Debug mode rethrows exceptions so integration issues are visible during development.
 - Submission occurs through the shared SDK and uses the installed Perfbase PHP extension.

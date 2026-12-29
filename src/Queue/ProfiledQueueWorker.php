@@ -112,7 +112,7 @@ class ProfiledQueueWorker implements QueueWorkerInterface {
    */
   private function finishAfterFailure(QueueItemLifecycle $lifecycle, \Throwable $exception): void {
     try {
-      $lifecycle->setException($exception->getMessage());
+      $lifecycle->setException($exception);
       $lifecycle->stopProfiling();
     }
     catch (\Throwable $profilingException) {

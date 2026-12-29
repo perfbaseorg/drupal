@@ -73,7 +73,7 @@ class ConsoleLifecycleSubscriber implements EventSubscriberInterface {
   public function onError(ConsoleErrorEvent $event): void {
     $lifecycle = $this->registry->get(self::KEY);
     if ($lifecycle instanceof ConsoleCommandLifecycle) {
-      $lifecycle->setException($event->getError()->getMessage());
+      $lifecycle->setException($event->getError());
     }
   }
 
