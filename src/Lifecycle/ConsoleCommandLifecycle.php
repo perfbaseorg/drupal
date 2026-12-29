@@ -42,6 +42,11 @@ class ConsoleCommandLifecycle extends AbstractDrupalProfiler {
       return FALSE;
     }
 
+    // Profiled, the sending would make a new trace to send each time.
+    if (str_starts_with($this->commandName, 'perfbase:')) {
+      return FALSE;
+    }
+
     return FilterMatcher::passesFilters(
           [$this->commandName],
           is_array($this->config['include']) ? $this->config['include'] : [],

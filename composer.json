@@ -30,13 +30,19 @@
   "require-dev": {
     "dealerdirect/phpcodesniffer-composer-installer": "^1.1",
     "drupal/coder": "^8.3 || ^9.0",
+    "drush/drush": "^12.5 || ^13",
     "mglaman/phpstan-drupal": "^2.0",
     "phpstan/phpstan": "^2.1",
     "phpunit/phpunit": "^9.6.34 || ^12.0"
   },
+  "suggest": {
+    "drush/drush": "For drush perfbase:sync and perfbase:clear, used by the database and file sending modes"
+  },
   "autoload": {
     "psr-4": {
-      "Perfbase\\Drupal\\": "src/"
+      "Perfbase\\Drupal\\": "src/",
+      "Drupal\\perfbase\\Command\\": "src/Command/",
+      "Drupal\\perfbase\\Drush\\": "src/Drush/"
     }
   },
   "autoload-dev": {

@@ -4,9 +4,11 @@
 
     <file>src</file>
     <file>tests</file>
+    <file>perfbase.install</file>
+    <file>perfbase.module</file>
 
     <arg name="basepath" value="."/>
-    <arg name="extensions" value="php"/>
+    <arg name="extensions" value="php,install,module"/>
     <arg name="parallel" value="4"/>
 
     <exclude-pattern>vendor/*</exclude-pattern>

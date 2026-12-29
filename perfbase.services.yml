@@ -12,6 +12,37 @@ services:
     arguments:
       - '@perfbase.config_resolver'
       - '@perfbase.error_handler'
+      - '@perfbase.buffering'
+
+  perfbase.buffering:
+    class: Perfbase\Drupal\Buffer\Buffering
+    public: true
+    arguments:
+      - '@perfbase.config_resolver'
+      - '@database'
+      - '@cache.default'
+      - '@logger.factory'
+      - '%app.root%'
+      - '%site.path%'
+
+  perfbase.sender:
+    class: Perfbase\Drupal\Buffer\Sender
+    public: true
+    arguments:
+      - '@perfbase.buffering'
+      - '@perfbase.config_resolver'
+      - '@http_client'
+      - '@state'
+
+  perfbase.command_runner:
+    class: Perfbase\Drupal\Buffer\CommandRunner
+    public: true
+    arguments:
+      - '@perfbase.buffering'
+      - '@perfbase.sender'
+
+  # `dr` on Drupal 11.5 finds its commands' arguments by their class.
+  Perfbase\Drupal\Buffer\CommandRunner: '@perfbase.command_runner'
 
   perfbase.lifecycle_registry:
     class: Perfbase\Drupal\Runtime\ActiveLifecycleRegistry
@@ -44,6 +75,7 @@ services:
       - '@perfbase.config_resolver'
       - '@config.factory'
       - '@config.typed'
+      - '@perfbase.buffering'
 
   perfbase.cron:
     class: Perfbase\Drupal\Runtime\PerfbaseCronDecorator

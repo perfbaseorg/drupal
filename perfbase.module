@@ -1,0 +1,20 @@
+<?php
+
+/**
+ * @file
+ * Hooks of the Perfbase module.
+ */
+
+use Perfbase\Drupal\Buffer\Sender;
+
+/**
+ * Implements hook_cron().
+ *
+ * Sends the buffered traces. In the `sync` mode there is nothing to do.
+ */
+function perfbase_cron(): void {
+  $sender = \Drupal::service('perfbase.sender');
+  if ($sender instanceof Sender) {
+    $sender->cron();
+  }
+}

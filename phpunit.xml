@@ -7,6 +7,7 @@
         <testsuite name="Perfbase Drupal">
             <directory suffix="Test.php">tests/Integration</directory>
             <directory suffix="Test.php">tests/Unit</directory>
+            <directory suffix="Test.php">tests/Buffer</directory>
         </testsuite>
     </testsuites>
 

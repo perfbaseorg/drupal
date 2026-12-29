@@ -1,0 +1,75 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for the Perfbase module.
+ */
+
+use Perfbase\Drupal\Buffer\Buffering;
+use Perfbase\Drupal\Buffer\DatabaseBuffer;
+use Perfbase\Drupal\Buffer\FileBuffer;
+use Perfbase\Drupal\Config\ConfigResolver;
+
+/**
+ * Implements hook_schema().
+ *
+ * @return array<string, array<string, mixed>>
+ */
+function perfbase_schema(): array {
+  return [
+    DatabaseBuffer::TABLE => [
+      'description' => 'Finished traces that wait to be sent to Perfbase.',
+      'fields' => [
+        'id' => ['type' => 'serial', 'size' => 'big', 'unsigned' => TRUE, 'not null' => TRUE],
+        'uuid' => ['type' => 'varchar_ascii', 'length' => 36, 'not null' => TRUE],
+        'payload' => ['type' => 'blob', 'size' => 'big', 'not null' => TRUE],
+        'extension_version' => ['type' => 'varchar', 'length' => 64, 'not null' => TRUE],
+        'wire_version' => ['type' => 'int', 'size' => 'small', 'unsigned' => TRUE, 'not null' => TRUE],
+        'created_at' => ['type' => 'varchar_ascii', 'length' => 20, 'not null' => TRUE],
+        'size' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE],
+        'claim' => ['type' => 'varchar_ascii', 'length' => 32, 'not null' => FALSE],
+        'claimed_until' => ['type' => 'int', 'size' => 'big', 'unsigned' => TRUE, 'not null' => FALSE],
+      ],
+      'primary key' => ['id'],
+      'indexes' => [
+        'claim' => ['claim'],
+        // The order of sending.
+        'created' => ['created_at', 'id'],
+      ],
+    ],
+  ];
+}
+
+/**
+ * Implements hook_uninstall().
+ *
+ * Drupal drops the table itself. Traces that still wait are deleted.
+ */
+function perfbase_uninstall(): void {
+  $buffering = \Drupal::service('perfbase.buffering');
+  // Never a folder that was refused: it may hold other files.
+  if ($buffering instanceof Buffering && $buffering->problem('file') === NULL) {
+    (new FileBuffer($buffering->filePath()))->remove();
+  }
+
+  $keys = array_keys(\Drupal::keyValue('state')->getAll());
+  \Drupal::state()->deleteMultiple(array_values(array_filter(
+    $keys,
+    static fn (string $key): bool => str_starts_with($key, 'perfbase.last_send.')
+  )));
+}
+
+/**
+ * Adds buffered sending: its table and settings. The mode stays `sync`.
+ */
+function perfbase_update_10001(): void {
+  $schema = \Drupal::database()->schema();
+  if (!$schema->tableExists(DatabaseBuffer::TABLE)) {
+    $schema->createTable(DatabaseBuffer::TABLE, perfbase_schema()[DatabaseBuffer::TABLE]);
+  }
+
+  $config = \Drupal::configFactory()->getEditable('perfbase.settings');
+  if ($config->get('sending') === NULL) {
+    $config->set('sending', ConfigResolver::DEFAULT_SENDING)->save();
+  }
+}

@@ -6,6 +6,7 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\ConfigFormBase;
+use Perfbase\Drupal\Buffer\Buffering;
 use Perfbase\Drupal\Config\ConfigResolver;
 use Perfbase\SDK\FeatureFlags;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -16,15 +17,21 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * @phpstan-import-type PerfbaseConfig from \Perfbase\Drupal\Config\ConfigResolver
  */
 final class PerfbaseSettingsForm extends ConfigFormBase {
+  private const SENDING_KEYS = ['mode', 'every_minutes', 'max_megabytes', 'max_age_hours'];
+
   protected ConfigResolver $configResolver;
+
+  protected ?Buffering $buffering;
 
   public function __construct(
     ConfigResolver $configResolver,
     ConfigFactoryInterface $configFactory,
     TypedConfigManagerInterface $typedConfigManager,
+    ?Buffering $buffering = NULL,
   ) {
     parent::__construct($configFactory, $typedConfigManager);
     $this->configResolver = $configResolver;
+    $this->buffering = $buffering;
   }
 
   /**
@@ -47,10 +54,13 @@ final class PerfbaseSettingsForm extends ConfigFormBase {
       throw new \RuntimeException('Drupal typed config manager service is not available.');
     }
 
+    $buffering = $container->has('perfbase.buffering') ? $container->get('perfbase.buffering') : NULL;
+
     return new self(
           $configResolver,
           $configFactory,
-          $typedConfigManager
+          $typedConfigManager,
+          $buffering instanceof Buffering ? $buffering : NULL
       );
   }
 
@@ -182,6 +192,39 @@ final class PerfbaseSettingsForm extends ConfigFormBase {
       ];
     }
 
+    $form['sending_mode'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Sending mode'),
+      '#options' => [
+        'sync' => $this->t('At once, when the request ends (sync)'),
+        'database' => $this->t('Keep in the database, send in bulk (database)'),
+        'file' => $this->t('Keep in files, send in bulk (file)'),
+      ],
+      '#default_value' => in_array($config['sending']['mode'], ['database', 'file'], TRUE) ? $config['sending']['mode'] : 'sync',
+      '#description' => $this->t("In the database and file modes, cron or drush perfbase:sync sends what is waiting. The file mode needs a folder outside the web folder: \$settings['file_private_path'] in settings.php."),
+    ];
+    $form['sending_every_minutes'] = [
+      '#type' => 'number',
+      '#title' => $this->t('Minutes between sends by cron'),
+      '#default_value' => $config['sending']['every_minutes'],
+      '#min' => 0,
+      '#description' => $this->t('Cron sends the waiting traces when this much time has passed, so it cannot be more often than cron runs. 0: cron sends nothing.'),
+    ];
+    $form['sending_max_megabytes'] = [
+      '#type' => 'number',
+      '#title' => $this->t('Largest buffer (MB)'),
+      '#default_value' => (int) ceil($config['sending']['max_megabytes']),
+      '#min' => 1,
+      '#description' => $this->t('A full buffer drops new traces.'),
+    ];
+    $form['sending_max_age_hours'] = [
+      '#type' => 'number',
+      '#title' => $this->t('Oldest trace to send (hours)'),
+      '#default_value' => (int) ceil($config['sending']['max_age_hours']),
+      '#min' => 1,
+      '#description' => $this->t('Older traces are deleted unsent.'),
+    ];
+
     $this->lockOverriddenElements($form);
 
     return parent::buildForm($form, $form_state);
@@ -212,6 +255,10 @@ final class PerfbaseSettingsForm extends ConfigFormBase {
         'profile_http_status_codes',
         $this->stringValue($form_state->getValue('profile_http_status_codes'))
       );
+    }
+
+    if (!$this->isOverridden('sending', 'mode')) {
+      $this->validateSendingMode($form_state);
     }
 
     // The SDK refuses the whole client over a bad endpoint, which leaves
@@ -304,9 +351,38 @@ final class PerfbaseSettingsForm extends ConfigFormBase {
       $config->set($tree, $filters);
     }
 
+    $sending = $config->get('sending');
+    if (!is_array($sending)) {
+      // The defaults, not the resolved values: those hold settings.php's.
+      $sending = ConfigResolver::DEFAULT_SENDING;
+    }
+    foreach (self::SENDING_KEYS as $key) {
+      // A form without the fields, or a value from settings.php, changes
+      // nothing.
+      $value = $form_state->getValue('sending_' . $key);
+      if ($value !== NULL && !$this->isOverridden('sending', $key)) {
+        $sending[$key] = $key === 'mode' ? $this->stringValue($value) : $this->intValue($value);
+      }
+    }
+    $config->set('sending', $sending);
+
     $config->save();
 
     parent::submitForm($form, $form_state);
+  }
+
+  /**
+   * Refuses a sending mode that would not work.
+   */
+  private function validateSendingMode(FormStateInterface $form_state): void {
+    $mode = $this->stringValue($form_state->getValue('sending_mode'));
+
+    if ($mode === 'file') {
+      $problem = $this->buffering?->problem('file');
+      if ($problem !== NULL) {
+        $form_state->setErrorByName('sending_mode', $this->t('The file mode cannot be used: @problem', ['@problem' => $problem]));
+      }
+    }
   }
 
   /**
@@ -332,6 +408,12 @@ final class PerfbaseSettingsForm extends ConfigFormBase {
         if ($this->isOverridden($tree, $context)) {
           $locked[$tree . '_' . $context] = $this->settingPath($tree, $context);
         }
+      }
+    }
+
+    foreach (self::SENDING_KEYS as $key) {
+      if ($this->isOverridden('sending', $key)) {
+        $locked['sending_' . $key] = $this->settingPath('sending', $key);
       }
     }
 

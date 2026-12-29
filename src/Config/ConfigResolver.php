@@ -17,6 +17,13 @@ use Perfbase\SDK\FeatureFlags;
  *   cron: FilterList,
  *   queue: FilterList
  * }
+ * @phpstan-type SendingConfig array{
+ *   mode: string,
+ *   every_minutes: int,
+ *   max_megabytes: float,
+ *   max_age_hours: float,
+ *   file: array{path: string}
+ * }
  * @phpstan-type PerfbaseConfig array{
  *   enabled: bool,
  *   debug: bool,
@@ -36,7 +43,8 @@ use Perfbase\SDK\FeatureFlags;
  *   environment: string,
  *   app_version: string,
  *   include: FilterTree,
- *   exclude: FilterTree
+ *   exclude: FilterTree,
+ *   sending: SendingConfig
  * }
  */
 class ConfigResolver {
@@ -52,6 +60,14 @@ class ConfigResolver {
   private const DEFAULT_API_URL = 'https://ingress.perfbase.cloud';
 
   private const DEFAULT_TIMEOUT = 10;
+
+  public const DEFAULT_SENDING = [
+    'mode' => 'sync',
+    'every_minutes' => 1,
+    'max_megabytes' => 100,
+    'max_age_hours' => 24,
+    'file' => ['path' => ''],
+  ];
 
   /**
    * @var array<string, mixed>
@@ -85,6 +101,7 @@ class ConfigResolver {
       'cron' => [],
       'queue' => [],
     ],
+    'sending' => self::DEFAULT_SENDING,
   ];
 
   private ConfigFactoryInterface $configFactory;
@@ -133,6 +150,7 @@ class ConfigResolver {
       'app_version' => $this->toString($config['app_version'] ?? self::DEFAULTS['app_version']),
       'include' => $this->normalizeFilterTree($config['include'] ?? self::DEFAULTS['include'], self::DEFAULTS['include']),
       'exclude' => $this->normalizeFilterTree($config['exclude'] ?? self::DEFAULTS['exclude'], self::DEFAULTS['exclude']),
+      'sending' => $this->resolveSending($config['sending'] ?? NULL),
     ];
   }
 
@@ -216,6 +234,11 @@ class ConfigResolver {
       $saved['profile_http_status_codes'] = $statusCodes;
     }
 
+    $sending = $config->get('sending');
+    if (is_array($sending)) {
+      $saved['sending'] = $sending;
+    }
+
     $include = $this->normalizeFilterTree($config->get('include'), self::DEFAULTS['include']);
     if (!empty($include)) {
       $saved['include'] = $include;
@@ -227,6 +250,29 @@ class ConfigResolver {
     }
 
     return $saved;
+  }
+
+  /**
+   * @param mixed $value
+   *
+   * @return SendingConfig
+   */
+  private function resolveSending($value): array {
+    $sending = is_array($value) ? $value : [];
+    // NULL here means "cron does not send", so only a missing key is 1.
+    $every = array_key_exists('every_minutes', $sending) ? $sending['every_minutes'] : 1;
+    $megabytes = $this->toFloat($sending['max_megabytes'] ?? NULL);
+    $hours = $this->toFloat($sending['max_age_hours'] ?? NULL);
+    $mode = $sending['mode'] ?? NULL;
+    $file = $sending['file'] ?? NULL;
+
+    return [
+      'mode' => is_string($mode) && trim($mode) !== '' ? trim($mode) : ($mode === NULL || $mode === '' ? 'sync' : 'unknown'),
+      'every_minutes' => $every === NULL ? 0 : max(0, $this->toInt($every, 1)),
+      'max_megabytes' => $megabytes > 0 ? $megabytes : 100.0,
+      'max_age_hours' => $hours > 0 ? $hours : 24.0,
+      'file' => ['path' => trim($this->toString(is_array($file) ? ($file['path'] ?? '') : ''))],
+    ];
   }
 
   /**

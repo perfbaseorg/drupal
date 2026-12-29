@@ -4,6 +4,7 @@ namespace Perfbase\Drupal\Lifecycle;
 
 use Perfbase\Drupal\Config\ConfigResolver;
 use Perfbase\Drupal\Runtime\PerfbaseFactoryInterface;
+use Perfbase\Drupal\Runtime\TraceKeeperInterface;
 use Perfbase\Drupal\Support\ErrorHandler;
 use Perfbase\SDK\Perfbase;
 use Perfbase\SDK\SubmitResult;
@@ -126,6 +127,12 @@ abstract class AbstractDrupalProfiler {
       }
 
       if (!$perfbase->stopTraceSpan($this->spanName) || !$this->shouldSubmitTrace()) {
+        return;
+      }
+
+      // The `database` and `file` sending modes keep the trace for later.
+      if ($this->factory instanceof TraceKeeperInterface && $this->factory->keep($perfbase)) {
+        $delivered = TRUE;
         return;
       }
 

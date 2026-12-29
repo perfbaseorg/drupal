@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/drupal-10.3--11.x-blue" alt="Drupal Version">
 </p>
 
-This module is a thin adapter over [`perfbase/php-sdk`](https://packagist.org/packages/perfbase/php-sdk). It connects Drupal runtime lifecycles to the Perfbase profiler and ingestion API without implementing its own transport, trace format, or profiler runtime.
+This module is a thin adapter over [`perfbase/php-sdk`](https://packagist.org/packages/perfbase/php-sdk). It connects Drupal runtime lifecycles to the Perfbase profiler and ingestion API. The SDK and the extension record the trace; the module decides when it is sent (see [Sending](#sending)).
 
 ## What It Supports
 
@@ -58,6 +58,8 @@ drush en perfbase
 ```
 
 Or enable it through the Drupal admin UI.
+
+When you update the module, run `drush updatedb`.
 
 ## Configuration
 
@@ -145,6 +147,11 @@ Values set here always win over saved config. The settings form shows them as di
 | `app_version` | string | `''` | Optional application version label |
 | `include` | map | `*` per context | Include filters for `http`, `console`, `cron`, and `queue` |
 | `exclude` | map | empty per context | Exclude filters for `http`, `console`, `cron`, and `queue` |
+| `sending.mode` | string | `sync` | `sync`, `database` or `file`; see [Sending](#sending) |
+| `sending.every_minutes` | int | `1` | How much time must pass before cron sends again; `0`: cron sends nothing |
+| `sending.max_megabytes` | int | `100` | Largest buffer |
+| `sending.max_age_hours` | int | `24` | Oldest trace that is still sent |
+| `sending.file.path` | string | `<private files>/perfbase` | Folder of the `file` mode; not in the settings form |
 
 Persisted defaults are defined in [`config/install/perfbase.settings.yml`](./config/install/perfbase.settings.yml), and runtime fallbacks are resolved in [`src/Config/ConfigResolver.php`](./src/Config/ConfigResolver.php).
 
@@ -168,6 +175,66 @@ Values from `settings.php` may be strings (for example read from environment var
 | `TrackMail`, `TrackFileOperations`, `TrackStreams`, `TrackProc`, `TrackProcessList` | Mail, file I/O, stream errors (PHP 8.6+), process execution and a process-list snapshot |
 
 A mask of `0`, or one containing only the opt-in flags, means "every feature except the opt-in flags" plus any opt-in flags set. Any mask containing a regular flag enables exactly those features. Sites still on the old shipped default (`8145`) are moved to the current default by the `perfbase_post_update_refresh_default_flags` post-update (`drush updatedb`).
+
+## Sending
+
+| Mode | What happens | Choose it when |
+|---|---|---|
+| `sync` (default) | Each trace is sent when its request, cron run, queue item or command ends | You want no setup and can spare the upload time |
+| `database` | The trace is saved as one row in `perfbase_traces`, and sent later in bulk | Requests should wait for one database insert, not for an upload, or you have several web servers |
+| `file` | The trace is saved as one file, and sent later in bulk | Requests should wait for one local file write only, and you want no database writes |
+
+Choose the mode on the settings form, or in `settings.php`:
+
+```php
+$settings['perfbase']['sending']['mode'] = 'database';
+```
+
+### Sending what is waiting
+
+Drupal's cron sends the waiting traces. Cron has to run often for that: the automated cron of a new site runs every three hours, and only when somebody visits. Add a line to the crontab of the web server's user:
+
+```cron
+# Drupal 11.5 and newer:
+* * * * * cd /var/www/example && vendor/bin/dr perfbase:sync --quiet
+# Older Drupal, with Drush 12 or 13:
+* * * * * cd /var/www/example && vendor/bin/drush perfbase:sync --quiet
+```
+
+Running Drupal's cron every minute does it too. If you run `perfbase:sync` yourself, set `sending.every_minutes` to `0` so that cron leaves the sending to you.
+
+- `perfbase:sync --dry-run` shows how much is waiting.
+- `perfbase:clear` deletes what is waiting. It asks first; `--force` does not.
+- Before you go back to `sync`, run `perfbase:sync`: in that mode nothing that waits is sent.
+
+Both commands run with Drupal's `dr` (11.5 and newer) or with Drush 12 or 13. Without either, cron still sends.
+
+### The `file` mode
+
+The traces go to `perfbase/` in Drupal's private files folder. Set one up if the site has none:
+
+```php
+$settings['file_private_path'] = '../private';
+```
+
+Or name a folder of its own with `$settings['perfbase']['sending']['file']['path']`. The folder must be outside the web folder. A folder inside it (also a private files folder under `sites/default/files`) is refused: the log says so, and traces are sent as in `sync`.
+
+- Only the owner can read the folder, so run cron and Drush as the user of your web server.
+- With several web servers, each has its own files: each one needs its own crontab line. Drupal's cron runs on one server only and sends that server's files.
+- Sites of a multisite must not share a folder. The default is per site.
+
+### Limits
+
+- Buffer full (100 MB): new traces are dropped, with at most one log line per hour. The size is checked about every 10 seconds, so it can run slightly over.
+- Trace older than 24 hours: deleted unsent, and the number is logged.
+- Ingest unreachable, key refused or monthly limit reached: everything waits for the next run.
+- A trace the ingest will never accept (too large or malformed): deleted and logged.
+- One upload may take 60 seconds; `timeout` only limits how long connecting may take.
+- `perfbase:sync` starts no new upload after 50 seconds, cron after 30. A run that is killed loses nothing; its traces are free again after 2 minutes. A trace the ingest had already accepted may then be sent twice.
+- A trace that cannot be saved (database or disk full) is lost and logged. The request is not affected.
+- In the `database` mode, a trace saved inside a transaction that is rolled back is gone too.
+
+With `profile_cron` on, a cron run that sends is itself a cron trace, which the next run sends. The `perfbase:` commands are never profiled. `submitTrace()`, when your own code calls it on the SDK client, always sends at once.
 
 ## Filtering
 
@@ -305,10 +372,10 @@ Naming logic is implemented in [`src/Support/SpanNaming.php`](./src/Support/Span
 ## Runtime Behavior
 
 - The module is fail-open in production mode: profiling and submission errors (including `PerfbaseException` from `submitTrace()`) are caught and never change the response or the application's exception.
-- A trace that is not delivered (rejected, failed, filtered out or broken by a profiling error) is discarded, so nothing of it reaches the next trace of a long-running process.
+- A trace that is filtered out or broken by a profiling error is discarded, so nothing of it reaches the next trace of a long-running process. With `sync` sending, a trace that could not be sent is discarded too; see [Sending](#sending) to keep it and try again.
 - Profiling errors are logged when `log_errors` is enabled.
 - Debug mode rethrows exceptions so integration issues are visible during development.
-- Submission occurs through the shared SDK and uses the installed Perfbase PHP extension.
+- With `sync`, submission goes through the shared SDK. Recording always uses the installed Perfbase PHP extension.
 
 Shared runtime services:
 
@@ -334,7 +401,7 @@ Current package validation includes:
 - GitHub Actions on Drupal `10.x` with PHP `8.1`, and Drupal `11.x` with PHP `8.3`, `8.5` and `8.6`
 - Non-blocking GitHub Actions rows for the upcoming Drupal `11.5` (PHP `8.3`) and Drupal `12.0` (PHP `8.5` and `8.6`) pre-releases. A failing pre-release row does not fail the workflow.
 
-The current suite focuses on unit coverage plus fixture-backed wiring checks. It is not yet a full booted-Drupal kernel test suite. Passing against a pre-release does not by itself declare support for it: the `drupal/core` constraint and `core_version_requirement` are widened only once a release has been checked on a real site.
+The current suite focuses on unit coverage plus fixture-backed wiring checks. It is not yet a full booted-Drupal kernel test suite. The buffering tests (`tests/Buffer`) use Drupal's own database, cache and state classes on SQLite; set `PERFBASE_TEST_MYSQL_HOST` or `PERFBASE_TEST_PGSQL_HOST` (database, user and password `perfbase`) to run them against those servers too, and `PERFBASE_TEST_SMALL_DISK` to a file system of a few hundred kB for the full-disk tests. Passing against a pre-release does not by itself declare support for it: the `drupal/core` constraint and `core_version_requirement` are widened only once a release has been checked on a real site.
 
 ## Development
 

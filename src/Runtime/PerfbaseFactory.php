@@ -2,15 +2,18 @@
 
 namespace Perfbase\Drupal\Runtime;
 
+use Perfbase\Drupal\Buffer\Buffering;
 use Perfbase\Drupal\Config\ConfigResolver;
 use Perfbase\Drupal\Support\ErrorHandler;
 use Perfbase\SDK\Config;
+use Perfbase\SDK\Extension\ExtensionInterface;
+use Perfbase\SDK\Extension\PerfbaseExtension;
 use Perfbase\SDK\Perfbase;
 
 /**
  *
  */
-class PerfbaseFactory implements PerfbaseFactoryInterface {
+class PerfbaseFactory implements PerfbaseFactoryInterface, TraceKeeperInterface {
   private ConfigResolver $configResolver;
 
   private ErrorHandler $errorHandler;
@@ -19,9 +22,12 @@ class PerfbaseFactory implements PerfbaseFactoryInterface {
 
   private bool $attempted = FALSE;
 
-  public function __construct(ConfigResolver $configResolver, ErrorHandler $errorHandler) {
+  private ?Buffering $buffering;
+
+  public function __construct(ConfigResolver $configResolver, ErrorHandler $errorHandler, ?Buffering $buffering = NULL) {
     $this->configResolver = $configResolver;
     $this->errorHandler = $errorHandler;
+    $this->buffering = $buffering;
   }
 
   /**
@@ -48,6 +54,40 @@ class PerfbaseFactory implements PerfbaseFactoryInterface {
     }
 
     return $this->client;
+  }
+
+  public function keep(Perfbase $client): bool {
+    $buffer = $this->buffering?->buffer();
+    if ($this->buffering === NULL || $buffer === NULL) {
+      return FALSE;
+    }
+
+    $extension = $this->extension();
+    try {
+      // As submitTrace() does, so that both ways record the same.
+      $client->setAttribute('feature_flags', (string) $extension->getFlags());
+      $payload = $client->getTraceData();
+      $version = $extension->getVersion();
+      $wireVersion = $extension->getWireVersion();
+    }
+    finally {
+      $client->reset();
+    }
+
+    if ($payload === '' || $version === '' || $wireVersion <= 0) {
+      throw new \RuntimeException('Extension returned no usable trace');
+    }
+
+    $this->buffering->store($buffer, $payload, $version, $wireVersion);
+
+    return TRUE;
+  }
+
+  /**
+   * The extension that the client records with.
+   */
+  protected function extension(): ExtensionInterface {
+    return new PerfbaseExtension();
   }
 
   /**

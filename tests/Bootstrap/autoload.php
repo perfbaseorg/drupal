@@ -20,6 +20,8 @@ spl_autoload_register(static function (string $class): void {
     $prefixes = [
       'Perfbase\\Drupal\\Tests\\' => dirname(__DIR__) . '/',
       'Perfbase\\Drupal\\' => dirname(__DIR__, 2) . '/src/',
+      'Drupal\\perfbase\\Command\\' => dirname(__DIR__, 2) . '/src/Command/',
+      'Drupal\\perfbase\\Drush\\' => dirname(__DIR__, 2) . '/src/Drush/',
       'Perfbase\\SDK\\' => dirname(__DIR__, 3) . '/lib-php-sdk/src/',
     ];
 
