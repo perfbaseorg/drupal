@@ -2,6 +2,10 @@
 
 All notable changes to `perfbase/drupal` will be documented in this file.
 
+## 1.6.1 (2026-12-29)
+
+- Supports Drupal 12. With Drush 15, which Drupal 12 needs, use the commands of `dr`: `vendor/bin/dr perfbase:sync`.
+
 ## 1.6.0 (2026-12-29)
 
 - Traces can be kept and sent in bulk: set `sending.mode` to `database` or `file`. `sync` stays the default. Run `drush updatedb` after updating.

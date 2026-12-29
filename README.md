@@ -37,8 +37,8 @@ This module does not currently add dedicated support for:
 
 ## Requirements
 
-- PHP `>=8.1 <8.7` (Drupal 11 itself requires PHP 8.3+)
-- Drupal `^10.3 || ^11.0`
+- PHP `>=8.1 <8.7` (Drupal 11 itself requires PHP 8.3+, Drupal 12 PHP 8.5+)
+- Drupal `^10.3 || ^11.0 || ^12.0`
 - Composer
 - Perfbase PHP extension installed and enabled
 - A valid Perfbase API key

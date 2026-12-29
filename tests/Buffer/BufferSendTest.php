@@ -423,6 +423,7 @@ class BufferSendTest extends BufferTestCase {
    */
   #[DataProvider('stores')]
   public function testDrushCommands(string $mode): void {
+    $this->requireOlderDrush();
     $this->useMode($mode);
     $this->seedTraces(3);
     $output = new BufferedOutput();

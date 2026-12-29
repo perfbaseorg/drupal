@@ -1,6 +1,6 @@
 {
   "name": "perfbase/drupal",
-  "description": "Drupal 10/11 module integration for the Perfbase APM platform",
+  "description": "Drupal 10/11/12 module integration for the Perfbase APM platform",
   "keywords": [
     "perfbase",
     "drupal",
@@ -24,7 +24,7 @@
   "require": {
     "php": ">=8.1 <8.7",
     "ext-json": "*",
-    "drupal/core": "^10.3 || ^11.0",
+    "drupal/core": "^10.3 || ^11.0 || ^12.0",
     "perfbase/php-sdk": "^1.11"
   },
   "require-dev": {

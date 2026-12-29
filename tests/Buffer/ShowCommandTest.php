@@ -156,8 +156,19 @@ class ShowCommandTest extends BufferTestCase {
     $this->assertStringNotContainsString('older call', $text);
     $this->assertSame(2, $this->buffer()->count());
     $this->assertCount(2, $this->waiting(), 'Neither claimed nor damaged');
+  }
 
-    // Drush prints the same, through the same code.
+  /**
+   * Drush prints the same, through the same code.
+   *
+   * @dataProvider stores
+   */
+  #[DataProvider('stores')]
+  public function testDrushPrintsTheNewestWaitingTrace(string $mode): void {
+    $this->requireOlderDrush();
+    $this->useMode($mode);
+    $this->runJob('second', 'newer call');
+
     $output = new BufferedOutput();
     $drush = new PerfbaseCommands(new CommandRunner($this->buffering, $this->sender));
     $drush->setInput(new ArrayInput([]));

@@ -1,0 +1,7 @@
+# Drush 15 has no base class for commands, so our commands for Drush 12 and 13 are left out.
+includes:
+    - phpstan.neon
+
+parameters:
+    excludePaths:
+        - src/Drush

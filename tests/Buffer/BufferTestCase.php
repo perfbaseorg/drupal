@@ -2,6 +2,7 @@
 
 namespace Perfbase\Drupal\Tests\Buffer;
 
+use Composer\InstalledVersions;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Queue\QueueWorkerInterface;
@@ -139,6 +140,15 @@ abstract class BufferTestCase extends TestCase {
 
     $this->extension ??= new CollectingExtension();
     $this->sdkHttp ??= new ScriptedHttpClient();
+  }
+
+  /**
+   * Drush 15 has no base class for commands; there, `dr` has ours.
+   */
+  protected function requireOlderDrush(): void {
+    if (version_compare((string) InstalledVersions::getVersion('drush/drush'), '15', '>=')) {
+      $this->markTestSkipped('Drush 15 runs the commands of dr, tested on their own.');
+    }
   }
 
   /**
