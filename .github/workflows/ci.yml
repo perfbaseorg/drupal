@@ -15,8 +15,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Composer refuses the last Drupal that runs on PHP 8.1 because of its
+          # advisories. We still test on it; users decide what they install.
           - php: '8.1'
             drupal: '^10.3'
+            update-options: '--no-security-blocking'
           - php: '8.3'
             drupal: '^11.0'
           - php: '8.5'
@@ -64,7 +67,7 @@ jobs:
         run: composer require drupal/core:${{ matrix.drupal }} --no-update
 
       - name: Install dependencies
-        run: composer update -W --prefer-dist --prefer-stable --no-progress --no-interaction
+        run: composer update -W --prefer-dist --prefer-stable --no-progress --no-interaction ${{ matrix.update-options }}
 
       - name: Run PHPStan
         run: composer run phpstan
