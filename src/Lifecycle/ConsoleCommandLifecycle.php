@@ -38,7 +38,9 @@ class ConsoleCommandLifecycle extends AbstractDrupalProfiler {
       return FALSE;
     }
 
-    if (empty($this->config['profile_console']) || !$this->isProfilerAvailable()) {
+    // `perfbase:show --run` asks for this command: nothing is sent, so the
+    // switch for console profiling does not apply.
+    if ((empty($this->config['profile_console']) && !self::isCapturing()) || !$this->isProfilerAvailable()) {
       return FALSE;
     }
 

@@ -17,4 +17,11 @@ interface TraceKeeperInterface {
    */
   public function keep(Perfbase $client): bool;
 
+  /**
+   * Takes the finished trace from the extension, which is empty afterwards.
+   *
+   * @return array{payload: string, version: string, wire: int}
+   */
+  public function take(Perfbase $client): array;
+
 }

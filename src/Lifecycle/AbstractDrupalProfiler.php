@@ -53,6 +53,13 @@ abstract class AbstractDrupalProfiler {
    */
   private static array $traceOwners = [];
 
+  /**
+   * The traces of capture() while it runs.
+   *
+   * @var list<string>|null
+   */
+  private static ?array $captured = NULL;
+
   public function __construct(
     string $spanName,
     PerfbaseFactoryInterface $factory,
@@ -64,6 +71,35 @@ abstract class AbstractDrupalProfiler {
     $this->configResolver = $configResolver;
     $this->errorHandler = $errorHandler;
     $this->config = $configResolver->getConfig();
+  }
+
+  /**
+   * Runs something and returns its traces instead of sending them.
+   *
+   * Nothing is left out by the sample rate.
+   *
+   * @return list<string>
+   *
+   * @internal
+   */
+  public static function capture(callable $run): array {
+    self::$captured = [];
+
+    try {
+      $run();
+
+      return self::$captured ?? [];
+    }
+    finally {
+      self::$captured = NULL;
+    }
+  }
+
+  /**
+   * Whether capture() is running.
+   */
+  protected static function isCapturing(): bool {
+    return self::$captured !== NULL;
   }
 
   /**
@@ -86,7 +122,7 @@ abstract class AbstractDrupalProfiler {
         return;
       }
 
-      if (!$this->passesSampleRateCheck() || !$this->shouldProfile()) {
+      if ((!self::isCapturing() && !$this->passesSampleRateCheck()) || !$this->shouldProfile()) {
         return;
       }
 
@@ -127,6 +163,15 @@ abstract class AbstractDrupalProfiler {
       }
 
       if (!$perfbase->stopTraceSpan($this->spanName) || !$this->shouldSubmitTrace()) {
+        return;
+      }
+
+      if (self::$captured !== NULL) {
+        if ($this->factory instanceof TraceKeeperInterface) {
+          self::$captured[] = $this->factory->take($perfbase)['payload'];
+          // take() left the extension empty.
+          $delivered = TRUE;
+        }
         return;
       }
 

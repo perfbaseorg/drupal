@@ -71,6 +71,14 @@ class FileBuffer extends TraceBuffer {
     return $bytes;
   }
 
+  public function newest(): ?string {
+    $path = array_key_last($this->files());
+    $content = $path === NULL ? FALSE : @file_get_contents($path);
+    $header = $content === FALSE ? FALSE : strpos($content, "\n");
+
+    return $content === FALSE || $header === FALSE ? NULL : substr($content, $header + 1);
+  }
+
   public function claim(string $token): ?array {
     $now = time();
     $traces = [];

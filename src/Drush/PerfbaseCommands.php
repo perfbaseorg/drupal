@@ -8,7 +8,7 @@ use Perfbase\Drupal\Buffer\CommandRunner;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * `drush perfbase:sync` and `drush perfbase:clear`, with Drush 12 and 13.
+ * `drush perfbase:sync`, `perfbase:clear` and `perfbase:show`, Drush 12 and 13.
  *
  * Drush 15 has no commands of its own kind: see src/Command.
  *
@@ -45,6 +45,17 @@ final class PerfbaseCommands extends DrushCommands {
   #[CLI\Usage(name: 'drush perfbase:sync', description: 'Send what is waiting.')]
   public function sync(array $options = ['dry-run' => FALSE]): int {
     return $this->runner->sync((bool) $options['dry-run'], $this->output());
+  }
+
+  /**
+   * Prints the newest waiting trace and sends nothing.
+   *
+   * No `--run` here: Drush commands are not profiled, see `dr perfbase:show`.
+   */
+  #[CLI\Command(name: 'perfbase:show')]
+  #[CLI\Usage(name: 'drush perfbase:show', description: 'Print the newest waiting trace.')]
+  public function show(): int {
+    return $this->runner->show(NULL, $this->output());
   }
 
   /**

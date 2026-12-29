@@ -204,6 +204,7 @@ Drupal's cron sends the waiting traces. Cron has to run often for that: the auto
 Running Drupal's cron every minute does it too. If you run `perfbase:sync` yourself, set `sending.every_minutes` to `0` so that cron leaves the sending to you.
 
 - `perfbase:sync --dry-run` shows how much is waiting.
+- `perfbase:show` prints the newest waiting trace. See [Show what is sent](#show-what-is-sent).
 - `perfbase:clear` deletes what is waiting. It asks first; `--force` does not.
 - Before you go back to `sync`, run `perfbase:sync`: in that mode nothing that waits is sent.
 
@@ -235,6 +236,18 @@ Or name a folder of its own with `$settings['perfbase']['sending']['file']['path
 - In the `database` mode, a trace saved inside a transaction that is rolled back is gone too.
 
 With `profile_cron` on, a cron run that sends is itself a cron trace, which the next run sends. The `perfbase:` commands are never profiled. `submitTrace()`, when your own code calls it on the SDK client, always sends at once.
+
+## Show what is sent
+
+`perfbase:show` prints a trace in readable form and sends nothing: its attributes, calls, queries, messages and server details.
+
+```bash
+vendor/bin/dr perfbase:show --run="cache:rebuild"   # run a command and print its trace (Drupal 11.5 and newer)
+vendor/bin/dr perfbase:show                         # the newest trace that waits (database or file)
+vendor/bin/drush perfbase:show                      # the same, with Drush 12 or 13
+```
+
+`--run` really runs the command. It ignores the sample rate and `profile_console`, but not your `include` and `exclude` lists. It takes `dr` commands only, as Drush commands are not profiled. It needs an extension that has `perfbase_decode()`.
 
 ## Filtering
 

@@ -62,6 +62,13 @@ class PerfbaseFactory implements PerfbaseFactoryInterface, TraceKeeperInterface 
       return FALSE;
     }
 
+    $trace = $this->take($client);
+    $this->buffering->store($buffer, $trace['payload'], $trace['version'], $trace['wire']);
+
+    return TRUE;
+  }
+
+  public function take(Perfbase $client): array {
     $extension = $this->extension();
     try {
       // As submitTrace() does, so that both ways record the same.
@@ -78,9 +85,7 @@ class PerfbaseFactory implements PerfbaseFactoryInterface, TraceKeeperInterface 
       throw new \RuntimeException('Extension returned no usable trace');
     }
 
-    $this->buffering->store($buffer, $payload, $version, $wireVersion);
-
-    return TRUE;
+    return ['payload' => $payload, 'version' => $version, 'wire' => $wireVersion];
   }
 
   /**

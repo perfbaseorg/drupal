@@ -55,6 +55,17 @@ class DatabaseBuffer extends TraceBuffer {
     return $this->number($query->execute()?->fetchField());
   }
 
+  public function newest(): ?string {
+    $payload = $this->database->select(self::TABLE, 't')
+      ->fields('t', ['payload'])
+      ->orderBy('t.created_at', 'DESC')
+      ->orderBy('t.id', 'DESC')
+      ->range(0, 1)
+      ->execute()?->fetchField();
+
+    return is_string($payload) && $payload !== '' ? $payload : NULL;
+  }
+
   public function claim(string $token): ?array {
     $now = time();
     $query = $this->database->select(self::TABLE, 't')
