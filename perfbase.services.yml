@@ -57,10 +57,8 @@ services:
   plugin.manager.queue_worker:
     class: Perfbase\Drupal\Queue\PerfbaseQueueWorkerManager
     parent: default_plugin_manager
+    # Added after the parent's three, not instead of them.
     arguments:
-      - '@container.namespaces'
-      - '@cache.discovery'
-      - '@module_handler'
       - '@perfbase.factory'
       - '@perfbase.config_resolver'
       - '@perfbase.error_handler'
