@@ -65,7 +65,7 @@ class PerfbaseCronDecorator implements CronInterface {
    */
   private function finishAfterFailure(CronLifecycle $lifecycle, \Throwable $exception): void {
     try {
-      $lifecycle->setException($exception->getMessage());
+      $lifecycle->setException($exception);
       $lifecycle->stopProfiling();
     }
     catch (\Throwable $profilingException) {
