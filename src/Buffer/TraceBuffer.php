@@ -28,15 +28,43 @@ abstract class TraceBuffer {
   protected const BODY_BYTES = 4;
 
   /**
-   * Around each payload: two lengths, and a header of 1024 bytes at most.
+   * The ingest refuses the whole request over a longer header.
    */
-  private const FRAME_BYTES = 1032;
+  private const HEADER_BYTES = 1024;
+
+  /**
+   * Around each payload: two lengths of 4 bytes and the header.
+   */
+  private const FRAME_BYTES = self::HEADER_BYTES + 8;
 
   /**
    * What a trace adds to the body of a request, at most.
    */
   protected static function bytesInRequest(int $payloadBytes): int {
     return $payloadBytes + self::FRAME_BYTES;
+  }
+
+  /**
+   * The header of a trace in a request.
+   *
+   * @param array{id: string, w: int, v: string, t: string} $trace
+   *
+   * @return string|null
+   *   NULL when the ingest could never read it.
+   */
+  public static function header(array $trace): ?string {
+    $header = json_encode(['id' => $trace['id'], 'w' => $trace['w'], 'v' => $trace['v'], 't' => $trace['t']]);
+
+    return $header === FALSE || strlen($header) > self::HEADER_BYTES ? NULL : $header;
+  }
+
+  /**
+   * What may be said about a failure.
+   *
+   * A database error, for one, quotes the whole trace.
+   */
+  public static function reason(\Throwable $exception): string {
+    return $exception instanceof BufferException ? $exception->getMessage() : get_class($exception);
   }
 
   /**

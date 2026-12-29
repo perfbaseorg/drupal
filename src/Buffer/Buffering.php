@@ -131,8 +131,7 @@ class Buffering {
       ], $payload);
     }
     catch (\Throwable $exception) {
-      // The class only: a database error quotes the whole trace.
-      $message = sprintf('a trace could not be stored (%s).', get_class($exception));
+      $message = sprintf('a trace could not be stored (%s).', TraceBuffer::reason($exception));
       if ($config['debug']) {
         throw new \RuntimeException($message);
       }

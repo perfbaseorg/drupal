@@ -42,11 +42,11 @@ class FileBuffer extends TraceBuffer {
 
     try {
       if (@file_put_contents($temporary, $data) !== strlen($data)) {
-        throw new \RuntimeException('Short write');
+        throw new BufferException('Short write');
       }
       @chmod($temporary, 0600);
       if (!@rename($temporary, $this->directory . '/' . $name)) {
-        throw new \RuntimeException('Cannot rename the trace file');
+        throw new BufferException('Cannot rename the trace file');
       }
     }
     finally {
@@ -114,6 +114,7 @@ class FileBuffer extends TraceBuffer {
         || !is_string($header['t'] ?? NULL)
         || $payload === ''
         || ($header['s'] ?? NULL) !== strlen($payload)
+        || self::header(['id' => $header['id'], 'w' => $header['w'], 'v' => $header['v'], 't' => $header['t']]) === NULL
       ) {
         @unlink($mine);
         $damaged++;
@@ -198,7 +199,7 @@ class FileBuffer extends TraceBuffer {
 
     // Another request may create it at the same moment.
     if (!@mkdir($this->directory, 0700, TRUE) && !is_dir($this->directory)) {
-      throw new \RuntimeException('Cannot create the trace folder');
+      throw new BufferException('Cannot create the trace folder');
     }
 
     @chmod($this->directory, 0700);
@@ -217,7 +218,7 @@ class FileBuffer extends TraceBuffer {
 
     $names = @scandir($this->directory);
     if ($names === FALSE) {
-      throw new \RuntimeException('Cannot read the trace folder. Send as the user of your web server.');
+      throw new BufferException('Cannot read the trace folder. Send as the user of your web server.');
     }
 
     $files = [];

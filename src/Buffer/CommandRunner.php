@@ -28,7 +28,12 @@ class CommandRunner {
     }
 
     if ($dryRun) {
-      $output->writeln(sprintf('%d traces waiting (%d bytes).', $buffer->count(), $buffer->bytes()));
+      try {
+        $output->writeln(sprintf('%d traces waiting (%d bytes).', $buffer->count(), $buffer->bytes()));
+      }
+      catch (BufferException $exception) {
+        return $this->failed($exception, $output);
+      }
       return 0;
     }
 
@@ -59,7 +64,12 @@ class CommandRunner {
       return $this->nothingIsBuffered($output);
     }
 
-    $waiting = $buffer->count();
+    try {
+      $waiting = $buffer->count();
+    }
+    catch (BufferException $exception) {
+      return $this->failed($exception, $output);
+    }
     if ($waiting === 0 || (!$force && !$confirm("Delete $waiting waiting traces unsent?"))) {
       $output->writeln('Nothing was deleted.');
       return 0;
@@ -69,6 +79,13 @@ class CommandRunner {
     $this->buffering->renewCachedBytes($buffer);
 
     return 0;
+  }
+
+  private function failed(BufferException $exception, OutputInterface $output): int {
+    $this->buffering->log($exception->getMessage());
+    $output->writeln('<error>Perfbase: ' . $exception->getMessage() . '</error>');
+
+    return 1;
   }
 
   private function nothingIsBuffered(OutputInterface $output): int {

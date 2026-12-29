@@ -89,7 +89,7 @@ class Sender {
       $error = $this->run($buffer, $seconds, $sent);
     }
     catch (\Throwable $exception) {
-      $error = sprintf('sending failed (%s), the traces are kept.', get_class($exception));
+      $error = sprintf('sending failed (%s), the traces are kept.', TraceBuffer::reason($exception));
     }
 
     if ($error !== NULL) {
@@ -238,7 +238,7 @@ class Sender {
     $body = new Stream(Utils::tryFopen('php://temp', 'w+b'));
     $write = static function (string $bytes) use ($body): void {
       if ($body->write($bytes) !== strlen($bytes)) {
-        throw new \RuntimeException('No room to build the request');
+        throw new BufferException('No room to build the request');
       }
     };
 
@@ -246,12 +246,8 @@ class Sender {
     foreach (array_keys($traces) as $i) {
       $payload = $traces[$i]['payload'] ?? '';
       unset($traces[$i]['payload']);
-      $header = (string) json_encode([
-        'id' => $traces[$i]['id'],
-        'w' => $traces[$i]['w'],
-        'v' => $traces[$i]['v'],
-        't' => $traces[$i]['t'],
-      ]);
+      // Checked when the trace was claimed, so there is one.
+      $header = (string) TraceBuffer::header($traces[$i]);
       $write(pack('N', strlen($header)) . $header . pack('N', strlen($payload)));
       $write($payload);
       unset($payload);

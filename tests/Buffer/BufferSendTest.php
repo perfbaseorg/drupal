@@ -358,6 +358,70 @@ class BufferSendTest extends BufferTestCase {
    * @dataProvider stores
    */
   #[DataProvider('stores')]
+  public function testTraceWithUnreadableHeaderIsDropped(string $mode): void {
+    $this->useMode($mode);
+    $this->seedTraces(2);
+    $this->buffering->store($this->buffer(), 'long', str_repeat('9', 2000), 1);
+    $bad = 1;
+    if ($mode === 'database') {
+      // Not UTF-8, so no JSON can be made of it. A file cannot hold this and
+      // still be read.
+      $this->buffering->store($this->buffer(), 'bytes', '1.0.0', 1);
+      $this->database->update('perfbase_traces')->fields(['extension_version' => "1.0\xff"])
+        ->condition('payload', 'bytes')->execute();
+      $bad++;
+    }
+    // As the real ingest: a header over 1 KB fails the request, one that is
+    // not JSON its trace.
+    $this->ingest = static function (array $traces): Response {
+      foreach ($traces as $trace) {
+        if (strlen((string) json_encode($trace['header'])) > 1024) {
+          return new Response(400, [], 'Bad Request: Invalid batch');
+        }
+      }
+      $results = array_map(static fn (array $trace): array => $trace['header'] === []
+        ? ['id' => '', 'status' => 400]
+        : ['id' => $trace['header']['id'], 'status' => 202], $traces);
+
+      return new Response(200, [], (string) json_encode(['results' => $results]));
+    };
+
+    $this->assertNull($this->sender->send($this->buffer())['error']);
+
+    $this->assertSame(['trace-0', 'trace-1'], array_column($this->requests[0], 'payload'));
+    $this->assertSame(0, $this->buffer()->count());
+    $this->assertSame(["Perfbase: removed $bad damaged traces."], $this->logger->lines);
+  }
+
+  public function testUnreadableFolderAdviceReachesOperator(): void {
+    if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+      $this->markTestSkipped('root can read every folder.');
+    }
+    $this->useMode('file');
+    $this->buffering->store($this->buffer(), 'secretPayload', '1.0.0', 1);
+    $sync = new CommandTester(new SyncCommand(new CommandRunner($this->buffering, $this->sender)));
+    chmod($this->directory . '/private/perfbase', 0);
+
+    try {
+      foreach ([[], ['--dry-run' => TRUE]] as $input) {
+        $this->logger->lines = [];
+        $this->assertSame(1, $sync->execute($input));
+
+        foreach ([$sync->getDisplay(), implode('', $this->logger->lines)] as $shown) {
+          $this->assertStringContainsString('Send as the user of your web server.', $shown);
+          $this->assertStringNotContainsString('secretPayload', $shown);
+        }
+      }
+    }
+    finally {
+      chmod($this->directory . '/private/perfbase', 0700);
+    }
+  }
+
+  /**
+   * @dataProvider stores
+   */
+  #[DataProvider('stores')]
   public function testDrushCommands(string $mode): void {
     $this->useMode($mode);
     $this->seedTraces(3);
