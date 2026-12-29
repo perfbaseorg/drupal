@@ -57,6 +57,14 @@ class ConfigResolver {
    */
   public const LEGACY_DEFAULT_FLAGS = 8145;
 
+  /**
+   * The `flags` value shipped in config/install up to 1.5.1.
+   *
+   * It takes the list of running programs, which is opt-in now, and has no
+   * `TrackHost`, the description of the server.
+   */
+  public const PREVIOUS_DEFAULT_FLAGS = 16775265;
+
   private const DEFAULT_API_URL = 'https://ingress.perfbase.cloud';
 
   private const DEFAULT_TIMEOUT = 10;
@@ -181,10 +189,12 @@ class ConfigResolver {
   }
 
   /**
-   * Maps the legacy shipped flags value to the SDK defaults.
+   * Maps a value shipped as the default before to the SDK defaults.
    */
   public static function migrateLegacyFlags(int $flags): int {
-    return $flags === self::LEGACY_DEFAULT_FLAGS ? FeatureFlags::DefaultFlags : $flags;
+    return in_array($flags, [self::LEGACY_DEFAULT_FLAGS, self::PREVIOUS_DEFAULT_FLAGS], TRUE)
+      ? FeatureFlags::DefaultFlags
+      : $flags;
   }
 
   /**

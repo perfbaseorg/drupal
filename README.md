@@ -135,7 +135,7 @@ Values set here always win over saved config. The settings form shows them as di
 | `api_url` | string | `https://ingress.perfbase.cloud` | Override for self-hosted or non-default receiver endpoints |
 | `timeout` | int | `10` | Submission timeout in seconds; invalid or non-positive values fall back to `10` |
 | `proxy` | string | `''` | Optional outbound proxy URL (`http`, `https`, `socks5`, `socks5h`) |
-| `flags` | int | `FeatureFlags::DefaultFlags` (`16775265`) | Perfbase feature flags bitmask; see [Feature Flags](#feature-flags) |
+| `flags` | int | `FeatureFlags::DefaultFlags` (`33028193`) | Perfbase feature flags bitmask; see [Feature Flags](#feature-flags) |
 | `sample_rate` | float | `0.1` | Value from `0.0` to `1.0` |
 | `exclude_admin_routes` | bool | `true` | Drop traces for routes with Drupal's `_admin_route` option (`/admin/*` paths and entity edit forms) |
 | `profile_http_status_codes` | int[] | `200-299, 500-599` | Only HTTP responses with these status codes are submitted; add `404` if you want to keep not-found traces |
@@ -159,7 +159,7 @@ Values from `settings.php` may be strings (for example read from environment var
 
 ### Feature Flags
 
-`flags` is passed to the SDK and the Perfbase extension. The admin form shows one checkbox per flag. The default is the SDK's `FeatureFlags::DefaultFlags`: every feature except per-function CPU time and memory allocation tracking.
+`flags` is passed to the SDK and the Perfbase extension. The admin form shows one checkbox per flag. The default is the SDK's `FeatureFlags::DefaultFlags`: every feature except per-function CPU time, memory allocation tracking and the list of running programs.
 
 | Flag | Notes |
 |---|---|
@@ -172,9 +172,11 @@ Values from `settings.php` may be strings (for example read from environment var
 | `TrackPdo`, `TrackMongodb`, `TrackElasticsearch` | Database and search queries |
 | `TrackCaches` | Redis and Memcached |
 | `TrackHttp` | Outbound HTTP (cURL, Guzzle) |
-| `TrackMail`, `TrackFileOperations`, `TrackStreams`, `TrackProc`, `TrackProcessList` | Mail, file I/O, stream errors (PHP 8.6+), process execution and a process-list snapshot |
+| `TrackMail`, `TrackFileOperations`, `TrackStreams`, `TrackProc` | Mail, file I/O, stream errors (PHP 8.6+) and process execution |
+| `TrackProcessList` | Opt-in. The names of the programs running on the server |
+| `TrackHost` | A description of the server: host name, kernel, processors, memory and disks |
 
-A mask of `0`, or one containing only the opt-in flags, means "every feature except the opt-in flags" plus any opt-in flags set. Any mask containing a regular flag enables exactly those features. Sites still on the old shipped default (`8145`) are moved to the current default by the `perfbase_post_update_refresh_default_flags` post-update (`drush updatedb`).
+A mask of `0`, or one containing only the opt-in flags, means "every feature except the opt-in flags" plus any opt-in flags set. Any mask containing a regular flag enables exactly those features. Sites still on a default shipped before (`8145` or `16775265`) are moved to the current default by the module's post-updates (`drush updatedb`); any other value is kept.
 
 ## Sending
 

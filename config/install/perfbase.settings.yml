@@ -5,7 +5,7 @@ api_key: ''
 api_url: 'https://ingress.perfbase.cloud'
 timeout: 10
 proxy: ''
-flags: 16775265
+flags: 33028193
 sample_rate: 0.1
 exclude_admin_routes: true
 profile_http_status_codes: [200, 201, 202, 203, 204, 205, 206, 207, 208, 209,

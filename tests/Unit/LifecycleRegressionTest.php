@@ -389,4 +389,17 @@ class LifecycleRegressionTest extends TestCase {
     $this->assertSame(0, ConfigResolver::migrateLegacyFlags(0));
   }
 
+  /**
+   * The process list is opt-in, the description of the server has its own flag.
+   */
+  public function testPreviousDefaultFlagsAreMovedToTheNewOnes(): void {
+    $install = (string) file_get_contents(__DIR__ . '/../../config/install/perfbase.settings.yml');
+    $this->assertMatchesRegularExpression('/^flags: 33028193$/m', $install);
+
+    $this->assertSame(33028193, ConfigResolver::migrateLegacyFlags(16775265));
+    $this->assertSame(33028193, ConfigResolver::migrateLegacyFlags(8145));
+    // Any other choice is the site's own.
+    $this->assertSame(16775265 ^ 1, ConfigResolver::migrateLegacyFlags(16775265 ^ 1));
+  }
+
 }

@@ -287,9 +287,10 @@ class PerfbaseSettingsFormTest extends TestCase {
     $options = array_keys($built['flags']['#options']);
 
     $this->assertSame('checkboxes', $built['flags']['#type']);
-    $this->assertCount(18, $options);
+    $this->assertCount(19, $options);
     $this->assertSame(0, array_reduce($options, static fn (int $carry, int $flag): int => $carry | $flag, 0) & FeatureFlags::DeprecatedFlagsMask);
     $this->assertContains(FeatureFlags::TrackStreams, $options);
+    $this->assertContains(FeatureFlags::TrackHost, $options);
     $this->assertSame([FeatureFlags::TrackPdo, FeatureFlags::TrackHttp], array_values(array_intersect($options, $built['flags']['#default_value'])));
     $this->assertNotContains(FeatureFlags::TrackSessions, $built['flags']['#default_value']);
   }

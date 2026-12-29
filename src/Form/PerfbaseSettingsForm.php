@@ -126,7 +126,7 @@ final class PerfbaseSettingsForm extends ConfigFormBase {
       '#title' => $this->t('Feature flags'),
       '#options' => $this->flagOptions(),
       '#default_value' => $this->selectedFlags($config['flags']),
-      '#description' => $this->t('Profiler features to enable. "Use Precise Clock" and "Track CPU Time" add per-call overhead and are opt-in. Leaving every box unchecked enables every feature except those two.'),
+      '#description' => $this->t('Profiler features to enable. "Use Precise Clock" and "Track CPU Time" add per-call overhead, and "Track Process List" records the names of the running programs: these three are opt-in. Leaving every box unchecked enables every feature except those three.'),
     ];
     $form['sample_rate'] = [
       '#type' => 'number',
@@ -489,6 +489,7 @@ final class PerfbaseSettingsForm extends ConfigFormBase {
       FeatureFlags::TrackStreams => $this->t('Track Stream Errors (PHP 8.6+)'),
       FeatureFlags::TrackProc => $this->t('Track Process Execution'),
       FeatureFlags::TrackProcessList => $this->t('Track Process List'),
+      FeatureFlags::TrackHost => $this->t('Describe the Server'),
     ];
   }
 
